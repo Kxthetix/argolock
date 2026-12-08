@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { DollarSign, Layers, Play, TrendingUp } from 'lucide-react';
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { api } from '../lib/api';
+import { ScanScopeSelector } from '../components/ScanScopeSelector';
 
 function fmtMoney(v: number, currency = 'USD') {
   return new Intl.NumberFormat('en-US', {
@@ -12,17 +14,25 @@ function fmtMoney(v: number, currency = 'USD') {
 }
 
 export function InvestmentOptimizerPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const scanId = searchParams.get('scanId') || '';
   const [budget, setBudget] = useState<number>(60000);
   const [algorithm, setAlgorithm] = useState<'KNAPSACK' | 'GREEDY'>('KNAPSACK');
   const [result, setResult] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const runOptimization = async (b = budget, algo = algorithm) => {
+  const setScanId = (nextId: string) => {
+    if (nextId) setSearchParams({ scanId: nextId });
+    else setSearchParams({});
+  };
+
+  const runOptimization = async (b = budget, algo = algorithm, activeScanId = scanId) => {
     try {
       setLoading(true);
       setError(null);
       const data = await api.riskAnalyzer.runOptimization({
+        scan_id: activeScanId || undefined,
         budget: b,
         algorithm: algo,
         horizon_years: 1,
@@ -36,8 +46,8 @@ export function InvestmentOptimizerPage() {
   };
 
   useEffect(() => {
-    runOptimization(budget, algorithm);
-  }, []);
+    runOptimization(budget, algorithm, scanId);
+  }, [scanId]);
 
   const currency = result?.currency || 'USD';
   const opt = result?.optimization;
@@ -70,11 +80,13 @@ export function InvestmentOptimizerPage() {
             <option value="KNAPSACK">0/1 Knapsack DP</option>
             <option value="GREEDY">Greedy ROI Density</option>
           </select>
-          <button type="button" className="btn btn-primary" onClick={() => runOptimization(budget, algorithm)} disabled={loading}>
+          <button type="button" className="btn btn-primary" onClick={() => runOptimization(budget, algorithm, scanId)} disabled={loading}>
             <Play size={15} /> {loading ? 'Optimizing...' : 'Optimize Portfolio'}
           </button>
         </div>
       </div>
+
+      <ScanScopeSelector scanId={scanId} onChange={setScanId} />
 
       {error && (
         <div className="card mb-4" style={{ padding: 16, borderColor: 'rgba(255,69,58,0.4)' }}>

@@ -171,6 +171,20 @@ class RiskAnalyzerService:
             host = _extract_host(target)
             aid = _stable_asset_id(host)
             is_local = any(tok in host.lower() for tok in ("127.0.0.1", "localhost"))
+
+            # Extract open ports & recon telemetry directly from scan.tool_results
+            tr = sc.get("tool_results") or {}
+            extracted_ports: List[str] = []
+            for port_tool in ("nmap", "naabu"):
+                pd = (tr.get(port_tool) or {}).get("parsed_data") or {}
+                for p in pd.get("open_ports") or []:
+                    if isinstance(p, dict):
+                        p_str = f"{p.get('port')}/{p.get('protocol', 'tcp')}" + (f" ({p.get('service')})" if p.get("service") else "")
+                    else:
+                        p_str = str(p)
+                    if p_str not in extracted_ports:
+                        extracted_ports.append(p_str)
+
             if aid not in existing_assets:
                 asset = RiskAsset(
                     id=aid,
@@ -184,6 +198,7 @@ class RiskAnalyzerService:
                     business_value=750000.0 if not is_local else 150000.0,
                     financial_dependency_factor=0.80 if not is_local else 0.30,
                     scan_ids=[sc["id"]],
+                    open_ports=extracted_ports[:25],
                     source="argolock_scan",
                 )
                 existing_assets[aid] = asset
@@ -191,8 +206,54 @@ class RiskAnalyzerService:
                 asset = existing_assets[aid]
                 if sc["id"] not in asset.scan_ids:
                     asset.scan_ids.append(sc["id"])
+                for ep_port in extracted_ports[:25]:
+                    if ep_port not in asset.open_ports:
+                        asset.open_ports.append(ep_port)
                 asset.updated_at = utc_now_iso()
             touched_asset_ids.add(aid)
+
+            # Register discovered subdomains from subfinder/amass as linked assets
+            for sub_tool in ("subfinder", "amass"):
+                pd = (tr.get(sub_tool) or {}).get("parsed_data") or {}
+                for sd in (pd.get("subdomains") or [])[:15]:
+                    sub_host = _extract_host(sd.get("subdomain") if isinstance(sd, dict) else str(sd))
+                    if not sub_host or sub_host == host:
+                        continue
+                    sub_aid = _stable_asset_id(sub_host)
+                    if sub_aid not in existing_assets:
+                        existing_assets[sub_aid] = RiskAsset(
+                            id=sub_aid,
+                            name=sub_host,
+                            hostname_or_url=sub_host,
+                            asset_type=AssetType.WEB_APPLICATION,
+                            criticality=AssetCriticality.MEDIUM,
+                            environment=AssetEnvironment.PRODUCTION,
+                            data_classification=DataClassification.INTERNAL,
+                            internet_exposed=True,
+                            business_value=350000.0,
+                            financial_dependency_factor=0.45,
+                            scan_ids=[sc["id"]],
+                            source=f"argolock_{sub_tool}",
+                        )
+                    elif sc["id"] not in existing_assets[sub_aid].scan_ids:
+                        existing_assets[sub_aid].scan_ids.append(sc["id"])
+                    touched_asset_ids.add(sub_aid)
+                    rel = NetworkRelationship(
+                        id=f"rel-{aid}-{sub_aid}",
+                        source_asset_id=aid,
+                        destination_asset_id=sub_aid,
+                        relationship_type="SUBDOMAIN_PIVOT",
+                        protocol="HTTPS",
+                        port=443,
+                        verified=True,
+                        confidence=0.80,
+                        evidence={"source": sub_tool, "scan_id": sc["id"]},
+                    )
+                    await db["risk_network_relationships"].update_one(
+                        {"id": rel.id},
+                        {"$set": rel.model_dump()},
+                        upsert=True,
+                    )
 
         for f in findings:
             ep = f.get("affected_endpoint") or ""
@@ -427,17 +488,26 @@ class RiskAnalyzerService:
         await db["financial_simulations"].insert_one(dict(record))
         return record
 
-    async def list_financial_simulations(self, limit: int = 15) -> List[Dict[str, Any]]:
+    async def list_financial_simulations(self, limit: int = 15, scan_id: Optional[str] = None) -> List[Dict[str, Any]]:
         db = self._get_db()
-        return await db["financial_simulations"].find({}, {"_id": 0}).sort("created_at", -1).limit(limit).to_list(length=limit)
+        query = {"scan_id": scan_id} if scan_id else {}
+        return await db["financial_simulations"].find(query, {"_id": 0}).sort("created_at", -1).limit(limit).to_list(length=limit)
 
     # ─── Attack Graph, Path Scoring & Threat Scenarios ───────────────────────
 
     async def analyze_attack_paths(self, scan_id: Optional[str] = None) -> Dict[str, Any]:
         db = self._get_db()
         assets = await self.list_assets()
-        if not assets:
-            await self.sync_from_scans(scan_id=scan_id)
+        if scan_id:
+            scoped_assets = [a for a in assets if scan_id in (a.scan_ids or [])]
+            if not scoped_assets:
+                await self.sync_from_scans(scan_id=scan_id)
+                assets = await self.list_assets()
+                scoped_assets = [a for a in assets if scan_id in (a.scan_ids or [])]
+            if scoped_assets:
+                assets = scoped_assets
+        elif not assets:
+            await self.sync_from_scans(scan_id=None)
             assets = await self.list_assets()
 
         finding_query: Dict[str, Any] = {"false_positive": {"$ne": True}}
@@ -817,13 +887,18 @@ class RiskAnalyzerService:
         assets = await self.list_assets()
         attack_data = await self.analyze_attack_paths(scan_id=scan_id)
 
-        sims = await self.list_financial_simulations(limit=1)
+        sims = await self.list_financial_simulations(limit=1, scan_id=scan_id)
         if not sims:
             latest_sim = await self.run_monte_carlo_simulation(
                 MonteCarloSimulationRequest(scan_id=scan_id, simulation_count=5000, random_seed=42)
             )
         else:
             latest_sim = sims[0]
+
+        if scan_id:
+            scoped_assets = [a for a in assets if scan_id in (a.scan_ids or [])]
+            if scoped_assets:
+                assets = scoped_assets
 
         scores = [float(a.get("final_risk_score", 0.0)) for a in assessments]
         overall_risk = round(sum(scores) / len(scores), 1) if scores else 0.0

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { NavLink, useNavigate } from 'react-router-dom';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard, Scan, FileText, Activity, Shield, Cpu, ShieldCheck, Crosshair, LogOut, LogIn,
   DollarSign, GitBranch, TrendingUp, ClipboardCheck, Siren, BarChart3
@@ -26,6 +26,8 @@ const riskNavItems: { to: string; label: string; icon: any }[] = [
 
 export function Sidebar() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const currentScanId = new URLSearchParams(location.search).get('scanId');
   const [user, setUser] = useState<{ name?: string; email: string; role?: string; avatar_url?: string } | null>(null);
 
   useEffect(() => {
@@ -86,7 +88,7 @@ export function Sidebar() {
         {riskNavItems.map(({ to, label, icon: Icon }) => (
           <NavLink
             key={to}
-            to={to}
+            to={currentScanId ? `${to}?scanId=${encodeURIComponent(currentScanId)}` : to}
             className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
           >
             <Icon className="nav-icon" />

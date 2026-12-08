@@ -1,8 +1,12 @@
 import React, { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { CheckCircle2, ClipboardList, Plus, ShieldCheck, XCircle } from 'lucide-react';
 import { api } from '../lib/api';
+import { ScanScopeSelector } from '../components/ScanScopeSelector';
 
 export function ComplianceRiskRegisterPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const scanId = searchParams.get('scanId') || '';
   const [compliance, setCompliance] = useState<any>(null);
   const [register, setRegister] = useState<any[]>([]);
   const [selectedFwId, setSelectedFwId] = useState<string>('');
@@ -12,12 +16,17 @@ export function ComplianceRiskRegisterPage() {
   const [newPlan, setNewPlan] = useState('');
   const [error, setError] = useState<string | null>(null);
 
-  const load = async () => {
+  const setScanId = (nextId: string) => {
+    if (nextId) setSearchParams({ scanId: nextId });
+    else setSearchParams({});
+  };
+
+  const load = async (activeScanId = scanId) => {
     try {
       setError(null);
       const [comp, reg] = await Promise.all([
-        api.riskAnalyzer.getComplianceOverview(),
-        api.riskAnalyzer.listRiskRegister(),
+        api.riskAnalyzer.getComplianceOverview(activeScanId || undefined),
+        api.riskAnalyzer.listRiskRegister(undefined, activeScanId || undefined),
       ]);
       setCompliance(comp);
       setRegister(reg);
@@ -30,8 +39,8 @@ export function ComplianceRiskRegisterPage() {
   };
 
   useEffect(() => {
-    load();
-  }, []);
+    load(scanId);
+  }, [scanId]);
 
   const handleToggleControl = async (ctrl: any) => {
     await api.riskAnalyzer.toggleControl(ctrl.control_id, !ctrl.implemented);
@@ -73,6 +82,8 @@ export function ComplianceRiskRegisterPage() {
           <Plus size={15} /> Log Risk Entry
         </button>
       </div>
+
+      <ScanScopeSelector scanId={scanId} onChange={setScanId} />
 
       {error && (
         <div className="card mb-4" style={{ padding: 16, borderColor: 'rgba(255,69,58,0.4)' }}>

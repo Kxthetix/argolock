@@ -117,6 +117,45 @@ export function updateClientProfile(updates: Partial<ClientFinancialProfile>): C
 
 // ── Live Asset & Risk Assessment Computation ──────────────────────────────────
 
+export function extractScanToolTelemetry(scans: Scan[]) {
+  const openPorts: string[] = [];
+  const subdomains: string[] = [];
+  const liveEndpoints: string[] = [];
+  const technologies: string[] = [];
+
+  for (const sc of scans) {
+    const tr = sc.tool_results || {};
+    for (const tool of ['nmap', 'naabu']) {
+      const ports = tr?.[tool]?.parsed_data?.open_ports || [];
+      for (const p of ports) {
+        const label = typeof p === 'object'
+          ? `${p.port}/${p.protocol || 'tcp'}${p.service ? ` (${p.service})` : ''}`
+          : String(p);
+        if (label && !openPorts.includes(label)) openPorts.push(label);
+      }
+    }
+    for (const tool of ['subfinder', 'amass']) {
+      const sds = tr?.[tool]?.parsed_data?.subdomains || [];
+      for (const sd of sds) {
+        const h = extractHost(typeof sd === 'object' ? sd.subdomain : String(sd));
+        if (h && !subdomains.includes(h)) subdomains.push(h);
+      }
+    }
+    const urls = tr?.httpx_probe?.parsed_data?.live_endpoints || [];
+    for (const u of urls) {
+      const urlStr = typeof u === 'object' ? u.url : String(u);
+      if (urlStr && !liveEndpoints.includes(urlStr)) liveEndpoints.push(urlStr);
+    }
+    const techs = tr?.whatweb?.parsed_data?.technologies || [];
+    for (const t of techs) {
+      const tStr = typeof t === 'object' ? `${t.name}${t.version ? ` v${t.version}` : ''}` : String(t);
+      if (tStr && !technologies.includes(tStr)) technologies.push(tStr);
+    }
+  }
+
+  return { openPorts, subdomains, liveEndpoints, technologies };
+}
+
 export function buildAssetsFromScansAndFindings(scans: Scan[], findings: Finding[]) {
   const map = new Map<string, any>();
   const customAssets = readStore<any[]>('custom_assets', []);
@@ -129,6 +168,15 @@ export function buildAssetsFromScansAndFindings(scans: Scan[], findings: Finding
     const host = extractHost(target);
     const id = stableAssetId(host);
     const isLocal = /127\.0\.0\.1|localhost/i.test(host);
+    const tr = sc.tool_results || {};
+    const scanPorts: string[] = [];
+    for (const tool of ['nmap', 'naabu']) {
+      for (const p of tr?.[tool]?.parsed_data?.open_ports || []) {
+        const label = typeof p === 'object' ? `${p.port}/${p.protocol || 'tcp'}` : String(p);
+        if (label && !scanPorts.includes(label)) scanPorts.push(label);
+      }
+    }
+
     if (!map.has(id)) {
       map.set(id, {
         id,
@@ -142,9 +190,37 @@ export function buildAssetsFromScansAndFindings(scans: Scan[], findings: Finding
         business_value: isLocal ? 150000 : 750000,
         financial_dependency_factor: isLocal ? 0.3 : 0.8,
         active_controls: [],
+        open_ports: scanPorts.slice(0, 20),
         scan_ids: [sc.id],
         source: 'argolock_scan',
       });
+    }
+
+    for (const tool of ['subfinder', 'amass']) {
+      for (const sd of (tr?.[tool]?.parsed_data?.subdomains || []).slice(0, 12)) {
+        const subHost = extractHost(typeof sd === 'object' ? sd.subdomain : String(sd));
+        if (!subHost || subHost === host) continue;
+        const subId = stableAssetId(subHost);
+        if (!map.has(subId)) {
+          map.set(subId, {
+            id: subId,
+            name: subHost,
+            hostname_or_url: subHost,
+            asset_type: 'WEB_APPLICATION',
+            criticality: 'MEDIUM',
+            environment: 'PRODUCTION',
+            data_classification: 'INTERNAL',
+            internet_exposed: true,
+            business_value: 350000,
+            financial_dependency_factor: 0.45,
+            active_controls: [],
+            open_ports: [],
+            scan_ids: [sc.id],
+            parent_asset_id: id,
+            source: `argolock_${tool}`,
+          });
+        }
+      }
     }
   }
 
@@ -297,6 +373,7 @@ export function runClientMonteCarlo(
   scans: Scan[],
   findings: Finding[],
   params: {
+    scan_id?: string;
     asset_id?: string;
     simulation_count?: number;
     random_seed?: number;
@@ -421,6 +498,7 @@ export function runClientMonteCarlo(
 
   const simRecord = {
     id: `sim-${Date.now().toString(36)}`,
+    scan_id: params.scan_id || null,
     asset_id: asset.id,
     asset_name: asset.name,
     currency: profile.currency,
@@ -461,8 +539,9 @@ export function runClientMonteCarlo(
   return simRecord;
 }
 
-export function listClientSimulations() {
-  return readStore<any[]>('simulations', []);
+export function listClientSimulations(scanId?: string) {
+  const all = readStore<any[]>('simulations', []);
+  return scanId ? all.filter(s => s.scan_id === scanId) : all.filter(s => !s.scan_id);
 }
 
 // ── Attack Paths & Threat Scenarios ───────────────────────────────────────────
@@ -958,13 +1037,14 @@ export function decideClientApproval(approvalId: string, approved: boolean) {
 
 // ── Executive Overview ────────────────────────────────────────────────────────
 
-export function computeClientExecutiveOverview(scans: Scan[], findings: Finding[]) {
+export function computeClientExecutiveOverview(scans: Scan[], findings: Finding[], scanId?: string) {
   const profile = getClientProfile();
   const assets = buildAssetsFromScansAndFindings(scans, findings);
   const assessments = evaluateAssessments(scans, findings);
   const attack = computeClientAttackPaths(scans, findings);
-  const sims = listClientSimulations();
-  const sim = sims[0] || runClientMonteCarlo(scans, findings, { simulation_count: 3000, random_seed: 42 });
+  const sims = listClientSimulations(scanId);
+  const sim = sims[0] || runClientMonteCarlo(scans, findings, { scan_id: scanId, simulation_count: 3000, random_seed: 42 });
+  const scanTelemetry = extractScanToolTelemetry(scans);
 
   const scores = assessments.map(a => a.final_risk_score);
   const overall = scores.length ? +(scores.reduce((a, b) => a + b, 0) / scores.length).toFixed(1) : 0;
@@ -1012,6 +1092,8 @@ export function computeClientExecutiveOverview(scans: Scan[], findings: Finding[
     risk_drivers,
     trend_points,
     top_assessments: assessments.slice(0, 8),
+    scan_output_telemetry: scanTelemetry,
+    scan_id: scanId || null,
     mode: 'client_live_sync',
   };
 }

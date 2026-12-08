@@ -149,8 +149,8 @@ async def run_monte_carlo_simulation(req: MonteCarloSimulationRequest):
 
 
 @router.get("/financial/simulations")
-async def list_financial_simulations(limit: int = 15):
-    return await risk_analyzer_service.list_financial_simulations(limit=limit)
+async def list_financial_simulations(limit: int = 15, scan_id: Optional[str] = None):
+    return await risk_analyzer_service.list_financial_simulations(limit=limit, scan_id=scan_id)
 
 
 # ─── 3. Assets & Network Topology ────────────────────────────────────────────────

@@ -1,8 +1,12 @@
 import React, { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { ArrowRight, Crosshair, GitBranch, Network, Plus, RefreshCw, ShieldAlert } from 'lucide-react';
 import { api } from '../lib/api';
+import { ScanScopeSelector } from '../components/ScanScopeSelector';
 
 export function AttackPathsPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const scanId = searchParams.get('scanId') || '';
   const [data, setData] = useState<any>(null);
   const [assets, setAssets] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -12,13 +16,18 @@ export function AttackPathsPage() {
   const [newAssetHost, setNewAssetHost] = useState('');
   const [newAssetCrit, setNewAssetCrit] = useState('HIGH');
 
-  const load = async () => {
+  const setScanId = (nextId: string) => {
+    if (nextId) setSearchParams({ scanId: nextId });
+    else setSearchParams({});
+  };
+
+  const load = async (activeScanId = scanId) => {
     try {
       setLoading(true);
       setError(null);
       const [ap, assetList] = await Promise.all([
-        api.riskAnalyzer.getAttackPaths(),
-        api.riskAnalyzer.listAssets().catch(() => []),
+        api.riskAnalyzer.getAttackPaths(activeScanId || undefined),
+        api.riskAnalyzer.listAssets(activeScanId || undefined).catch(() => []),
       ]);
       setData(ap);
       setAssets(assetList);
@@ -30,8 +39,8 @@ export function AttackPathsPage() {
   };
 
   useEffect(() => {
-    load();
-  }, []);
+    load(scanId);
+  }, [scanId]);
 
   const handleCreateAsset = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -61,11 +70,13 @@ export function AttackPathsPage() {
           <button type="button" className="btn btn-outline" onClick={() => setShowAssetForm(!showAssetForm)}>
             <Plus size={15} /> Add Asset
           </button>
-          <button type="button" className="btn btn-primary" onClick={load}>
+          <button type="button" className="btn btn-primary" onClick={() => load(scanId)}>
             <RefreshCw size={15} className={loading ? 'animate-spin' : ''} /> Recompute Graph
           </button>
         </div>
       </div>
+
+      <ScanScopeSelector scanId={scanId} onChange={setScanId} />
 
       {error && (
         <div className="card mb-4" style={{ padding: 16, borderColor: 'rgba(255,69,58,0.4)' }}>

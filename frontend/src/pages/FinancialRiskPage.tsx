@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { BarChart3, DollarSign, Play, Save, Sliders } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { api } from '../lib/api';
+import { ScanScopeSelector } from '../components/ScanScopeSelector';
 
 function fmtMoney(v: number, currency = 'USD') {
   return new Intl.NumberFormat('en-US', {
@@ -12,6 +14,8 @@ function fmtMoney(v: number, currency = 'USD') {
 }
 
 export function FinancialRiskPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const scanId = searchParams.get('scanId') || '';
   const [profile, setProfile] = useState<any>(null);
   const [assets, setAssets] = useState<any[]>([]);
   const [simResult, setSimResult] = useState<any>(null);
@@ -24,21 +28,30 @@ export function FinancialRiskPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const init = async () => {
+  const setScanId = (nextId: string) => {
+    if (nextId) setSearchParams({ scanId: nextId });
+    else setSearchParams({});
+  };
+
+  const init = async (activeScanId = scanId) => {
     try {
       setError(null);
       const [prof, assetList, sims] = await Promise.all([
         api.riskAnalyzer.getFinancialProfile(),
-        api.riskAnalyzer.listAssets().catch(() => []),
-        api.riskAnalyzer.listSimulations(5).catch(() => []),
+        api.riskAnalyzer.listAssets(activeScanId || undefined).catch(() => []),
+        api.riskAnalyzer.listSimulations(5, activeScanId || undefined).catch(() => []),
       ]);
       setProfile(prof);
       setAssets(assetList);
-      if (assetList.length > 0) setSelectedAssetId(assetList[0].id);
+      setSelectedAssetId(assetList.length > 0 ? assetList[0].id : '');
       if (sims.length > 0) {
         setSimResult(sims[0]);
       } else {
-        const firstSim = await api.riskAnalyzer.runMonteCarlo({ simulation_count: 5000, random_seed: 42 });
+        const firstSim = await api.riskAnalyzer.runMonteCarlo({
+          scan_id: activeScanId || undefined,
+          simulation_count: 5000,
+          random_seed: 42,
+        });
         setSimResult(firstSim);
       }
     } catch (e: any) {
@@ -47,8 +60,8 @@ export function FinancialRiskPage() {
   };
 
   useEffect(() => {
-    init();
-  }, []);
+    init(scanId);
+  }, [scanId]);
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -79,6 +92,7 @@ export function FinancialRiskPage() {
     setNotice(null);
     try {
       const payload: any = {
+        scan_id: scanId || undefined,
         simulation_count: simCount,
         random_seed: seed,
       };
@@ -107,6 +121,8 @@ export function FinancialRiskPage() {
           {running ? 'Running Simulation...' : `Run ${simCount.toLocaleString()} Iterations`}
         </button>
       </div>
+
+      <ScanScopeSelector scanId={scanId} onChange={setScanId} />
 
       {notice && (
         <div className="card mb-4" style={{ padding: '12px 18px', borderColor: 'rgba(52,211,153,0.4)' }}>

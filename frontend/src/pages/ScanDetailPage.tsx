@@ -7,7 +7,7 @@ import { LogStream, LogEntry } from '../components/LogStream';
 import { ScanWebSocket } from '../lib/websocket';
 import { SeverityBadge } from '../components/SeverityBadge';
 import { SequentialPipelineCanvas } from '../components/SequentialPipelineCanvas';
-import { ArrowLeft, Download, Terminal, Shield, Clock, Layers, Play } from 'lucide-react';
+import { ArrowLeft, Download, Terminal, Shield, Clock, Layers, Play, BarChart3, DollarSign, GitBranch, TrendingUp, ClipboardCheck } from 'lucide-react';
 import { format, formatDistanceToNow } from 'date-fns';
 
 const renderParsedData = (tool: string, parsedData: any) => {
@@ -172,12 +172,16 @@ export function ScanDetailPage() {
   const [logs, setLogs] = useState<LogEntry[]>([]);
   const [report, setReport] = useState<any>(null);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<'pipeline' | 'progress' | 'findings' | 'logs'>('pipeline');
+  const [activeTab, setActiveTab] = useState<'pipeline' | 'progress' | 'findings' | 'risk_analyzer' | 'logs'>('pipeline');
   const [severityFilter, setSeverityFilter] = useState<string>('');
   const [expandedTool, setExpandedTool] = useState<string | null>(null);
   const [pipelineRun, setPipelineRun] = useState<SequentialPipelineRun | null>(null);
   const [startingPipeline, setStartingPipeline] = useState(false);
   const [pipelineNotice, setPipelineNotice] = useState<{ type: 'error' | 'info'; message: string } | null>(null);
+  const [riskOverview, setRiskOverview] = useState<any>(null);
+  const [riskOpt, setRiskOpt] = useState<any>(null);
+  const [riskLoading, setRiskLoading] = useState(false);
+  const [riskError, setRiskError] = useState<string | null>(null);
 
   const loadScan = useCallback(async () => {
     if (!id) return;
@@ -232,9 +236,32 @@ export function ScanDetailPage() {
     }
   };
 
+  const loadRiskAnalysis = useCallback(async (scanIdVal: string) => {
+    try {
+      setRiskLoading(true);
+      setRiskError(null);
+      const [ov, opt] = await Promise.all([
+        api.riskAnalyzer.getExecutiveOverview(scanIdVal),
+        api.riskAnalyzer.runOptimization({ scan_id: scanIdVal, budget: 60000, algorithm: 'KNAPSACK' }).catch(() => null),
+      ]);
+      setRiskOverview(ov);
+      setRiskOpt(opt);
+    } catch (e: any) {
+      setRiskError(e?.message || 'Failed to compute AI-Risk analysis for this scan');
+    } finally {
+      setRiskLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     loadScan();
   }, [loadScan]);
+
+  useEffect(() => {
+    if (id && (activeTab === 'risk_analyzer' || scan?.status === 'completed')) {
+      loadRiskAnalysis(id);
+    }
+  }, [id, activeTab, scan?.status, loadRiskAnalysis]);
 
   // WebSocket for live updates
   useEffect(() => {
@@ -290,6 +317,10 @@ export function ScanDetailPage() {
             Created {scan.created_at ? formatDistanceToNow(parseUtcDate(scan.created_at), { addSuffix: true }) : '—'}
           </p>
         </div>
+        <Link to={`/risk-executive?scanId=${encodeURIComponent(scan.id)}`} className="btn btn-primary btn-sm">
+          <BarChart3 size={14} />
+          AI-Risk Analyzer
+        </Link>
         {report?.pdf_path && (
           <a
             href={api.reports.downloadPdfUrl(scan.id)}
@@ -450,8 +481,8 @@ export function ScanDetailPage() {
       )}
 
       {/* Tabs */}
-      <div style={{ display: 'flex', gap: 4, marginBottom: 20 }}>
-        {(['pipeline', 'progress', 'findings', 'logs'] as const).map(tab => (
+      <div style={{ display: 'flex', gap: 4, marginBottom: 20, flexWrap: 'wrap' }}>
+        {(['pipeline', 'progress', 'findings', 'risk_analyzer', 'logs'] as const).map(tab => (
           <button
             key={tab}
             onClick={() => setActiveTab(tab)}
@@ -465,8 +496,9 @@ export function ScanDetailPage() {
           >
             {tab === 'pipeline' && <Layers size={14} />}
             {tab === 'findings' && <Shield size={14} />}
+            {tab === 'risk_analyzer' && <BarChart3 size={14} />}
             {tab === 'logs' && <Terminal size={14} />}
-            {tab === 'pipeline' ? 'Sequential Pipeline (14 Stages)' : tab}
+            {tab === 'pipeline' ? 'Sequential Pipeline (14 Stages)' : tab === 'risk_analyzer' ? 'AI-Risk Analysis' : tab}
             {tab === 'findings' && scan.finding_count > 0 && (
               <span className="badge badge-critical" style={{ marginLeft: 4 }}>{scan.finding_count}</span>
             )}
@@ -595,6 +627,139 @@ export function ScanDetailPage() {
           )}
 
           <FindingsTable findings={findings} />
+        </div>
+      )}
+
+      {activeTab === 'risk_analyzer' && (
+        <div className="animate-fadeIn">
+          {riskError && (
+            <div className="card mb-4" style={{ padding: 14, borderColor: 'rgba(255,69,58,0.4)' }}>
+              <span className="text-critical">{riskError}</span>
+            </div>
+          )}
+          {riskLoading && !riskOverview ? (
+            <div className="skeleton" style={{ height: 220, borderRadius: 16 }} />
+          ) : riskOverview ? (
+            <>
+              <div className="stat-grid">
+                <div className="stat-card" style={{ '--card-accent': '#5c62ec' } as any}>
+                  <div className="stat-label">Scan Cyber Risk Score</div>
+                  <div className="stat-value">{riskOverview.overall_risk_score}</div>
+                  <div className="stat-sub">Level: {riskOverview.risk_level} ({riskOverview.total_assessments} findings scored)</div>
+                </div>
+                <div className="stat-card" style={{ '--card-accent': '#ff9f0a' } as any}>
+                  <div className="stat-label">Annual Expected Loss (ALE)</div>
+                  <div className="stat-value" style={{ fontSize: 28 }}>
+                    ${Math.round(riskOverview.financial?.annual_expected_loss || 0).toLocaleString()}
+                  </div>
+                  <div className="stat-sub">Single Loss: ${Math.round(riskOverview.financial?.expected_single_loss || 0).toLocaleString()}</div>
+                </div>
+                <div className="stat-card" style={{ '--card-accent': '#ff453a' } as any}>
+                  <div className="stat-label">P95 Tail Exposure</div>
+                  <div className="stat-value" style={{ fontSize: 28 }}>
+                    ${Math.round(riskOverview.financial?.p95_loss || 0).toLocaleString()}
+                  </div>
+                  <div className="stat-sub">P90: ${Math.round(riskOverview.financial?.p90_loss || 0).toLocaleString()}</div>
+                </div>
+                <div className="stat-card" style={{ '--card-accent': '#00d4ff' } as any}>
+                  <div className="stat-label">Attack Paths</div>
+                  <div className="stat-value">{riskOverview.attack_paths?.total_paths ?? 0}</div>
+                  <div className="stat-sub">{riskOverview.attack_paths?.chokepoint_count ?? 0} chokepoints identified</div>
+                </div>
+              </div>
+
+              <div className="card mb-6">
+                <div className="card-header">
+                  <div className="card-title">Open Scan Output in Dedicated AI-Risk Modules</div>
+                </div>
+                <div className="flex items-center gap-3" style={{ flexWrap: 'wrap' }}>
+                  <Link to={`/risk-executive?scanId=${encodeURIComponent(scan.id)}`} className="btn btn-sm btn-primary">
+                    <BarChart3 size={14} /> Executive Risk
+                  </Link>
+                  <Link to={`/financial-risk?scanId=${encodeURIComponent(scan.id)}`} className="btn btn-sm btn-outline">
+                    <DollarSign size={14} /> Monte Carlo Simulator
+                  </Link>
+                  <Link to={`/attack-paths?scanId=${encodeURIComponent(scan.id)}`} className="btn btn-sm btn-outline">
+                    <GitBranch size={14} /> Attack Graph ({riskOverview.attack_paths?.total_paths ?? 0})
+                  </Link>
+                  <Link to={`/investment-optimizer?scanId=${encodeURIComponent(scan.id)}`} className="btn btn-sm btn-outline">
+                    <TrendingUp size={14} /> ROI Optimizer
+                  </Link>
+                  <Link to={`/compliance?scanId=${encodeURIComponent(scan.id)}`} className="btn btn-sm btn-outline">
+                    <ClipboardCheck size={14} /> Compliance Gaps
+                  </Link>
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20 }}>
+                <div className="card">
+                  <div className="card-header">
+                    <div className="card-title">Top Risk-Scored Findings (This Scan)</div>
+                  </div>
+                  <div className="table-container">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>Finding</th>
+                          <th>Score</th>
+                          <th>Level</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {(riskOverview.top_assessments || []).map((a: any) => (
+                          <tr key={a.id}>
+                            <td style={{ fontWeight: 600 }}>{a.finding_title}</td>
+                            <td className="text-mono">{a.final_risk_score}</td>
+                            <td><span className="badge badge-high">{a.risk_level}</span></td>
+                          </tr>
+                        ))}
+                        {(!riskOverview.top_assessments || riskOverview.top_assessments.length === 0) && (
+                          <tr>
+                            <td colSpan={3} className="text-muted" style={{ textAlign: 'center', padding: 20 }}>
+                              No active findings in this scan output.
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                <div className="card">
+                  <div className="card-header">
+                    <div className="card-title">Top ROI Remediations ($60k Knapsack Plan)</div>
+                  </div>
+                  <div className="table-container">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>Recommended Action</th>
+                          <th>Est. Cost</th>
+                          <th>ROI</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {(riskOpt?.optimization?.selected_actions || []).slice(0, 6).map((act: any) => (
+                          <tr key={act.action_id}>
+                            <td style={{ fontWeight: 600 }}>{act.title}</td>
+                            <td className="text-mono">${Math.round(act.cost || 0).toLocaleString()}</td>
+                            <td className="text-mono" style={{ color: 'var(--accent-green)' }}>{act.roi}%</td>
+                          </tr>
+                        ))}
+                        {(!riskOpt?.optimization?.selected_actions || riskOpt.optimization.selected_actions.length === 0) && (
+                          <tr>
+                            <td colSpan={3} className="text-muted" style={{ textAlign: 'center', padding: 20 }}>
+                              No remediation candidates generated yet.
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            </>
+          ) : null}
         </div>
       )}
 

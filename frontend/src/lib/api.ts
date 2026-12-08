@@ -1237,18 +1237,37 @@ export const api = {
 
   riskAnalyzer: {
     _routeMissing: false,
-    _cachedContext: null as { scans: Scan[]; findings: Finding[]; ts: number } | null,
-    _fetchLiveContext: async (force = false): Promise<{ scans: Scan[]; findings: Finding[] }> => {
-      const cached = api.riskAnalyzer._cachedContext;
+    _cachedContext: new Map<string, { scans: Scan[]; findings: Finding[]; ts: number }>(),
+    _fetchLiveContext: async (force = false, scanId?: string): Promise<{ scans: Scan[]; findings: Finding[] }> => {
+      const cacheKey = scanId || '__ALL__';
+      const cached = api.riskAnalyzer._cachedContext.get(cacheKey);
       if (!force && cached && Date.now() - cached.ts < 30000) {
         return { scans: cached.scans, findings: cached.findings };
       }
-      const [scansRes, findingsRes] = await Promise.all([
-        api.scans.list(0, 50).catch(() => ({ scans: [] as Scan[] })),
-        api.findings.list({ limit: 200 }).catch(() => ({ findings: [] as Finding[] })),
-      ]);
-      const data = { scans: scansRes.scans || [], findings: findingsRes.findings || [] };
-      api.riskAnalyzer._cachedContext = { ...data, ts: Date.now() };
+      let data: { scans: Scan[]; findings: Finding[] };
+      if (scanId) {
+        const [scanObj, findingsRes] = await Promise.all([
+          api.scans.get(scanId).catch(() => null),
+          api.scans.findings(scanId).catch(() => null),
+        ]);
+        if ((!scanObj || !findingsRes) && cached) {
+          return { scans: cached.scans, findings: cached.findings };
+        }
+        data = {
+          scans: scanObj ? [scanObj] : [],
+          findings: findingsRes?.findings || [],
+        };
+      } else {
+        const [scansRes, findingsRes] = await Promise.all([
+          api.scans.list(0, 50).catch(() => null),
+          api.findings.list({ limit: 200 }).catch(() => null),
+        ]);
+        if ((!scansRes || !findingsRes) && cached) {
+          return { scans: cached.scans, findings: cached.findings };
+        }
+        data = { scans: scansRes?.scans || [], findings: findingsRes?.findings || [] };
+      }
+      api.riskAnalyzer._cachedContext.set(cacheKey, { ...data, ts: Date.now() });
       return data;
     },
     _withFallback: async <T>(primary: () => Promise<T>, fallback: () => Promise<T>): Promise<T> => {
@@ -1267,14 +1286,14 @@ export const api = {
     },
     syncAll: (scanId?: string) => {
       api.riskAnalyzer._routeMissing = false;
-      api.riskAnalyzer._cachedContext = null;
+      api.riskAnalyzer._cachedContext.clear();
       return api.riskAnalyzer._withFallback(
         () =>
           request<any>(`/risk-analyzer/sync-all${scanId ? `?scan_id=${encodeURIComponent(scanId)}` : ''}`, {
             method: 'POST',
           }),
         async () => {
-          const { scans, findings } = await api.riskAnalyzer._fetchLiveContext(true);
+          const { scans, findings } = await api.riskAnalyzer._fetchLiveContext(true, scanId);
           const assessments = riskEngine.evaluateAssessments(scans, findings);
           const assets = riskEngine.buildAssetsFromScansAndFindings(scans, findings);
           return {
@@ -1282,6 +1301,7 @@ export const api = {
             findings_processed: findings.length,
             assets_synced: assets.length,
             risk_assessments_updated: assessments.length,
+            scan_id: scanId || null,
             mode: 'client_live_sync',
           };
         }
@@ -1291,8 +1311,8 @@ export const api = {
       api.riskAnalyzer._withFallback(
         () => request<any>(`/risk-analyzer/executive/overview${scanId ? `?scan_id=${encodeURIComponent(scanId)}` : ''}`),
         async () => {
-          const { scans, findings } = await api.riskAnalyzer._fetchLiveContext();
-          return riskEngine.computeClientExecutiveOverview(scans, findings);
+          const { scans, findings } = await api.riskAnalyzer._fetchLiveContext(false, scanId);
+          return riskEngine.computeClientExecutiveOverview(scans, findings, scanId);
         }
       ),
     getFinancialProfile: () =>
@@ -1324,20 +1344,23 @@ export const api = {
             body: JSON.stringify(data),
           }),
         async () => {
-          const { scans, findings } = await api.riskAnalyzer._fetchLiveContext();
+          const { scans, findings } = await api.riskAnalyzer._fetchLiveContext(false, data.scan_id);
           return riskEngine.runClientMonteCarlo(scans, findings, data);
         }
       ),
-    listSimulations: (limit = 10) =>
+    listSimulations: (limit = 10, scanId?: string) =>
       api.riskAnalyzer._withFallback(
-        () => request<any[]>(`/risk-analyzer/financial/simulations?limit=${limit}`),
-        async () => riskEngine.listClientSimulations().slice(0, limit)
+        () =>
+          request<any[]>(
+            `/risk-analyzer/financial/simulations?limit=${limit}${scanId ? `&scan_id=${encodeURIComponent(scanId)}` : ''}`
+          ),
+        async () => riskEngine.listClientSimulations(scanId).slice(0, limit)
       ),
-    listAssets: () =>
+    listAssets: (scanId?: string) =>
       api.riskAnalyzer._withFallback(
         () => request<any[]>('/risk-analyzer/assets'),
         async () => {
-          const { scans, findings } = await api.riskAnalyzer._fetchLiveContext();
+          const { scans, findings } = await api.riskAnalyzer._fetchLiveContext(false, scanId);
           return riskEngine.buildAssetsFromScansAndFindings(scans, findings);
         }
       ),
@@ -1361,15 +1384,15 @@ export const api = {
       api.riskAnalyzer._withFallback(
         () => request<any[]>(`/risk-analyzer/risk/assessments${scanId ? `?scan_id=${encodeURIComponent(scanId)}` : ''}`),
         async () => {
-          const { scans, findings } = await api.riskAnalyzer._fetchLiveContext();
+          const { scans, findings } = await api.riskAnalyzer._fetchLiveContext(false, scanId);
           return riskEngine.evaluateAssessments(scans, findings);
         }
       ),
-    listRiskRegister: (status?: string) =>
+    listRiskRegister: (status?: string, scanId?: string) =>
       api.riskAnalyzer._withFallback(
         () => request<any[]>(`/risk-analyzer/risk/register${status ? `?status=${encodeURIComponent(status)}` : ''}`),
         async () => {
-          const { scans, findings } = await api.riskAnalyzer._fetchLiveContext();
+          const { scans, findings } = await api.riskAnalyzer._fetchLiveContext(false, scanId);
           const items = riskEngine.getClientRiskRegister(scans, findings);
           return status ? items.filter(i => i.status === status.toUpperCase()) : items;
         }
@@ -1382,7 +1405,7 @@ export const api = {
             body: JSON.stringify(data),
           }),
         async () => {
-          const { scans, findings } = await api.riskAnalyzer._fetchLiveContext();
+          const { scans, findings } = await api.riskAnalyzer._fetchLiveContext(false);
           return riskEngine.createClientRiskRegisterItem(data, scans, findings);
         }
       ),
@@ -1394,7 +1417,7 @@ export const api = {
             body: JSON.stringify(data),
           }),
         async () => {
-          const { scans, findings } = await api.riskAnalyzer._fetchLiveContext();
+          const { scans, findings } = await api.riskAnalyzer._fetchLiveContext(false);
           return riskEngine.updateClientRiskRegisterItem(itemId, data, scans, findings);
         }
       ),
@@ -1402,7 +1425,7 @@ export const api = {
       api.riskAnalyzer._withFallback(
         () => request<any>(`/risk-analyzer/attack-paths${scanId ? `?scan_id=${encodeURIComponent(scanId)}` : ''}`),
         async () => {
-          const { scans, findings } = await api.riskAnalyzer._fetchLiveContext();
+          const { scans, findings } = await api.riskAnalyzer._fetchLiveContext(false, scanId);
           return riskEngine.computeClientAttackPaths(scans, findings);
         }
       ),
@@ -1414,7 +1437,7 @@ export const api = {
             body: JSON.stringify(data),
           }),
         async () => {
-          const { scans, findings } = await api.riskAnalyzer._fetchLiveContext();
+          const { scans, findings } = await api.riskAnalyzer._fetchLiveContext(false, data.scan_id);
           return riskEngine.runClientOptimization(scans, findings, data);
         }
       ),
@@ -1422,7 +1445,7 @@ export const api = {
       api.riskAnalyzer._withFallback(
         () => request<any>(`/risk-analyzer/compliance/overview${scanId ? `?scan_id=${encodeURIComponent(scanId)}` : ''}`),
         async () => {
-          const { findings } = await api.riskAnalyzer._fetchLiveContext();
+          const { findings } = await api.riskAnalyzer._fetchLiveContext(false, scanId);
           return riskEngine.computeClientCompliance(findings);
         }
       ),

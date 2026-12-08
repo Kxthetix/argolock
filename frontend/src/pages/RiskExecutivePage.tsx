@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   Activity,
   AlertTriangle,
@@ -26,6 +26,7 @@ import {
   YAxis,
 } from 'recharts';
 import { api } from '../lib/api';
+import { ScanScopeSelector } from '../components/ScanScopeSelector';
 
 const DIST_COLORS: Record<string, string> = {
   CRITICAL: '#ff453a',
@@ -44,6 +45,8 @@ function fmtCurrency(val: number, currency = 'USD') {
 }
 
 export function RiskExecutivePage() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const scanId = searchParams.get('scanId') || '';
   const [overview, setOverview] = useState<any>(null);
   const [selectedAssessment, setSelectedAssessment] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -51,15 +54,19 @@ export function RiskExecutivePage() {
   const [syncNotice, setSyncNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const loadData = async () => {
+  const setScanId = (nextId: string) => {
+    setSelectedAssessment(null);
+    if (nextId) setSearchParams({ scanId: nextId });
+    else setSearchParams({});
+  };
+
+  const loadData = async (activeScanId = scanId) => {
     try {
       setLoading(true);
       setError(null);
-      const data = await api.riskAnalyzer.getExecutiveOverview();
+      const data = await api.riskAnalyzer.getExecutiveOverview(activeScanId || undefined);
       setOverview(data);
-      if (data?.top_assessments?.length && !selectedAssessment) {
-        setSelectedAssessment(data.top_assessments[0]);
-      }
+      setSelectedAssessment(data?.top_assessments?.[0] || null);
     } catch (e: any) {
       setError(e?.message || 'Failed to load Executive Risk overview');
     } finally {
@@ -68,17 +75,17 @@ export function RiskExecutivePage() {
   };
 
   useEffect(() => {
-    loadData();
-  }, []);
+    loadData(scanId);
+  }, [scanId]);
 
   const handleSync = async () => {
     try {
       setSyncing(true);
-      const res = await api.riskAnalyzer.syncAll();
+      const res = await api.riskAnalyzer.syncAll(scanId || undefined);
       setSyncNotice(
         `Synced ${res.scans_processed} scan(s), ${res.findings_processed} finding(s), ${res.risk_assessments_updated} risk score(s).`
       );
-      await loadData();
+      await loadData(scanId);
     } catch (e: any) {
       setError(e?.message || 'Synchronization failed');
     } finally {
@@ -119,12 +126,33 @@ export function RiskExecutivePage() {
             <RefreshCw size={15} className={syncing ? 'animate-spin' : ''} />
             {syncing ? 'Syncing Scans...' : 'Sync ArgoLock Scans'}
           </button>
-          <Link to="/financial-risk" className="btn btn-primary">
+          <Link to={scanId ? `/financial-risk?scanId=${encodeURIComponent(scanId)}` : '/financial-risk'} className="btn btn-primary">
             <DollarSign size={15} />
             Monte Carlo Lab
           </Link>
         </div>
       </div>
+
+      <ScanScopeSelector scanId={scanId} onChange={setScanId} />
+
+      {overview?.scan_output_telemetry && (
+        (overview.scan_output_telemetry.openPorts?.length > 0 ||
+          overview.scan_output_telemetry.subdomains?.length > 0 ||
+          overview.scan_output_telemetry.liveEndpoints?.length > 0 ||
+          overview.scan_output_telemetry.technologies?.length > 0) && (
+          <div className="card mb-4" style={{ padding: '14px 18px' }}>
+            <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 8, color: 'var(--accent-cyan)' }}>
+              Ingested Scan Tool Telemetry
+            </div>
+            <div className="flex items-center gap-3" style={{ flexWrap: 'wrap', fontSize: 12 }}>
+              <span className="badge badge-blue">{overview.scan_output_telemetry.openPorts.length} Open Port(s)</span>
+              <span className="badge badge-blue">{overview.scan_output_telemetry.subdomains.length} Subdomain(s)</span>
+              <span className="badge badge-blue">{overview.scan_output_telemetry.liveEndpoints.length} Live Endpoint(s)</span>
+              <span className="badge badge-blue">{overview.scan_output_telemetry.technologies.length} Technologies</span>
+            </div>
+          </div>
+        )
+      )}
 
       {syncNotice && (
         <div

@@ -314,6 +314,10 @@ async def test_risk_analyzer_router_end_to_end(monkeypatch):
         "high_count": 1,
         "medium_count": 0,
         "low_count": 0,
+        "tool_results": {
+            "nmap": {"parsed_data": {"open_ports": [{"port": 443, "protocol": "tcp", "service": "https"}]}},
+            "subfinder": {"parsed_data": {"subdomains": [{"subdomain": "auth.argolock-demo.com"}]}},
+        },
         "created_at": "2026-12-01T10:00:00Z",
     })
     await mock_db["findings"].insert_one({
@@ -356,12 +360,21 @@ async def test_risk_analyzer_router_end_to_end(monkeypatch):
         assert sync_data["risk_assessments_updated"] == 2
         assert sync_data["soc_incidents_created"] == 2
 
-        # 2. Executive Overview
-        exec_res = await client.get("/api/risk-analyzer/executive/overview")
+        # 2. Executive Overview (global + scan-scoped)
+        exec_res = await client.get("/api/risk-analyzer/executive/overview?scan_id=scan-e2e-1")
         assert exec_res.status_code == 200
         exec_data = exec_res.json()
         assert exec_data["overall_risk_score"] > 0
         assert exec_data["financial"]["annual_expected_loss"] > 0
+
+        # Verify scan.tool_results open_ports & subdomains were ingested into assets
+        assets_res = await client.get("/api/risk-analyzer/assets")
+        assert assets_res.status_code == 200
+        asset_names = [a["name"] for a in assets_res.json()]
+        assert "api.argolock-demo.com" in asset_names
+        assert "auth.argolock-demo.com" in asset_names
+        main_asset = next(a for a in assets_res.json() if a["name"] == "api.argolock-demo.com")
+        assert any("443/tcp" in p for p in main_asset["open_ports"])
 
         # 3. Monte Carlo Simulation
         sim_res = await client.post("/api/risk-analyzer/financial/simulate", json={

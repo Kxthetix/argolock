@@ -5,7 +5,7 @@ describe('AI-Risk Analyzer API & Live-Scan Fallback', () => {
   beforeEach(() => {
     sessionStorage.clear();
     api.riskAnalyzer._routeMissing = false;
-    api.riskAnalyzer._cachedContext = null;
+    api.riskAnalyzer._cachedContext.clear();
     vi.restoreAllMocks();
   });
 
@@ -114,5 +114,74 @@ describe('AI-Risk Analyzer API & Live-Scan Fallback', () => {
     expect(pb.status).toBe('AWAITING_APPROVAL');
     const appr = await api.riskAnalyzer.decideApproval(pb.approval_id, true);
     expect(appr.status).toBe('APPROVED');
+  });
+
+  it('scopes executive overview and tool_results telemetry to a specific scanId', async () => {
+    globalThis.fetch = vi.fn().mockImplementation((url: string) => {
+      if (url.includes('/risk-analyzer/')) {
+        return Promise.resolve({
+          ok: false,
+          status: 404,
+          statusText: 'Not Found',
+          json: async () => ({ detail: 'Not Found' }),
+        } as Response);
+      }
+      if (url.endsWith('/scans/sc-target')) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => ({
+            id: 'sc-target',
+            name: 'Scan of https://target.example.com',
+            scope: { target: 'https://target.example.com', authorized: true },
+            config: {},
+            status: 'completed',
+            progress_percent: 100,
+            created_at: '2026-12-01T10:00:00Z',
+            finding_count: 1,
+            critical_count: 1,
+            high_count: 0,
+            medium_count: 0,
+            low_count: 0,
+            tool_results: {
+              nmap: { parsed_data: { open_ports: [{ port: 443, protocol: 'tcp', service: 'https' }] } },
+              subfinder: { parsed_data: { subdomains: [{ subdomain: 'api.target.example.com' }] } },
+            },
+          }),
+        } as Response);
+      }
+      if (url.includes('/scans/sc-target/findings')) {
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => ({
+            findings: [
+              {
+                id: 'f-sc-1',
+                scan_id: 'sc-target',
+                title: 'Exposed Admin API',
+                description: 'Unauthenticated endpoint',
+                severity: 'critical',
+                owasp_category: 'A01:2021 Broken Access Control',
+                cvss_score: 9.1,
+                affected_endpoint: 'https://target.example.com/admin',
+                tool_source: 'nuclei',
+                confirmed: true,
+                false_positive: false,
+                discovered_at: '2026-12-01T10:05:00Z',
+              },
+            ],
+            total: 1,
+          }),
+        } as Response);
+      }
+      return Promise.reject(new Error(`Unexpected URL ${url}`));
+    });
+
+    const ov = await api.riskAnalyzer.getExecutiveOverview('sc-target');
+    expect(ov.scan_id).toBe('sc-target');
+    expect(ov.total_assessments).toBe(1);
+    expect(ov.scan_output_telemetry.openPorts).toContain('443/tcp (https)');
+    expect(ov.scan_output_telemetry.subdomains).toContain('api.target.example.com');
   });
 });

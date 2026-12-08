@@ -132,8 +132,19 @@ export function ScansPage() {
                   )}
 
                   {scan.status === 'completed' && (
-                    <div style={{ fontSize: 12, color: 'var(--accent-green)', display: 'flex', alignItems: 'center', gap: 6 }}>
-                      ✓ Completed — {scan.finding_count} findings identified
+                    <div style={{ fontSize: 12, color: 'var(--accent-green)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+                      <span>✓ Completed — {scan.finding_count} findings identified</span>
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-outline"
+                        onClick={e => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          navigate(`/risk-executive?scanId=${encodeURIComponent(scan.id)}`);
+                        }}
+                      >
+                        Analyze Risk & ALE →
+                      </button>
                     </div>
                   )}
 
