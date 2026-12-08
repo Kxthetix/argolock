@@ -10,16 +10,22 @@ export function ComplianceRiskRegisterPage() {
   const [newTitle, setNewTitle] = useState('');
   const [newAsset, setNewAsset] = useState('');
   const [newPlan, setNewPlan] = useState('');
+  const [error, setError] = useState<string | null>(null);
 
   const load = async () => {
-    const [comp, reg] = await Promise.all([
-      api.riskAnalyzer.getComplianceOverview(),
-      api.riskAnalyzer.listRiskRegister(),
-    ]);
-    setCompliance(comp);
-    setRegister(reg);
-    if (comp?.frameworks?.length && !selectedFwId) {
-      setSelectedFwId(comp.frameworks[0].id);
+    try {
+      setError(null);
+      const [comp, reg] = await Promise.all([
+        api.riskAnalyzer.getComplianceOverview(),
+        api.riskAnalyzer.listRiskRegister(),
+      ]);
+      setCompliance(comp);
+      setRegister(reg);
+      if (comp?.frameworks?.length && !selectedFwId) {
+        setSelectedFwId(comp.frameworks[0].id);
+      }
+    } catch (e: any) {
+      setError(e?.message || 'Failed to load compliance frameworks and risk register');
     }
   };
 
@@ -67,6 +73,12 @@ export function ComplianceRiskRegisterPage() {
           <Plus size={15} /> Log Risk Entry
         </button>
       </div>
+
+      {error && (
+        <div className="card mb-4" style={{ padding: 16, borderColor: 'rgba(255,69,58,0.4)' }}>
+          <span className="text-critical">{error}</span>
+        </div>
+      )}
 
       {showNewRisk && (
         <form className="card mb-6" onSubmit={handleCreateRisk}>

@@ -6,10 +6,16 @@ export function SocOperationsPage() {
   const [soc, setSoc] = useState<any>(null);
   const [targetInput, setTargetInput] = useState('app.argolock.local');
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const load = async () => {
-    const data = await api.riskAnalyzer.getSocOverview();
-    setSoc(data);
+    try {
+      setError(null);
+      const data = await api.riskAnalyzer.getSocOverview();
+      setSoc(data);
+    } catch (e: any) {
+      setError(e?.message || 'Failed to load SOC operations telemetry');
+    }
   };
 
   useEffect(() => {
@@ -66,6 +72,12 @@ export function SocOperationsPage() {
           />
         </div>
       </div>
+
+      {error && (
+        <div className="card mb-4" style={{ padding: 16, borderColor: 'rgba(255,69,58,0.4)' }}>
+          <span className="text-critical">{error}</span>
+        </div>
+      )}
 
       {soc && (
         <>

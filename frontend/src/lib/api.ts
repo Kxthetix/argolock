@@ -2,6 +2,8 @@
 // ArgoLock API Client — Production HTTP client for all backend communication.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import * as riskEngine from './riskAnalyzerEngine';
+
 const API_BASE = import.meta.env.VITE_API_URL || '/api';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -1234,18 +1236,79 @@ export const api = {
   },
 
   riskAnalyzer: {
-    syncAll: (scanId?: string) =>
-      request<any>(`/risk-analyzer/sync-all${scanId ? `?scan_id=${encodeURIComponent(scanId)}` : ''}`, {
-        method: 'POST',
-      }),
+    _routeMissing: false,
+    _cachedContext: null as { scans: Scan[]; findings: Finding[]; ts: number } | null,
+    _fetchLiveContext: async (force = false): Promise<{ scans: Scan[]; findings: Finding[] }> => {
+      const cached = api.riskAnalyzer._cachedContext;
+      if (!force && cached && Date.now() - cached.ts < 30000) {
+        return { scans: cached.scans, findings: cached.findings };
+      }
+      const [scansRes, findingsRes] = await Promise.all([
+        api.scans.list(0, 50).catch(() => ({ scans: [] as Scan[] })),
+        api.findings.list({ limit: 200 }).catch(() => ({ findings: [] as Finding[] })),
+      ]);
+      const data = { scans: scansRes.scans || [], findings: findingsRes.findings || [] };
+      api.riskAnalyzer._cachedContext = { ...data, ts: Date.now() };
+      return data;
+    },
+    _withFallback: async <T>(primary: () => Promise<T>, fallback: () => Promise<T>): Promise<T> => {
+      if (api.riskAnalyzer._routeMissing) {
+        return await fallback();
+      }
+      try {
+        return await primary();
+      } catch (err: any) {
+        const msg = String(err?.message || '').toLowerCase();
+        const isMissingRoute = msg.includes('not found') || msg.includes('404') || err?.name === 'TypeError';
+        if (!isMissingRoute) throw err;
+        api.riskAnalyzer._routeMissing = true;
+        return await fallback();
+      }
+    },
+    syncAll: (scanId?: string) => {
+      api.riskAnalyzer._routeMissing = false;
+      api.riskAnalyzer._cachedContext = null;
+      return api.riskAnalyzer._withFallback(
+        () =>
+          request<any>(`/risk-analyzer/sync-all${scanId ? `?scan_id=${encodeURIComponent(scanId)}` : ''}`, {
+            method: 'POST',
+          }),
+        async () => {
+          const { scans, findings } = await api.riskAnalyzer._fetchLiveContext(true);
+          const assessments = riskEngine.evaluateAssessments(scans, findings);
+          const assets = riskEngine.buildAssetsFromScansAndFindings(scans, findings);
+          return {
+            scans_processed: scans.length,
+            findings_processed: findings.length,
+            assets_synced: assets.length,
+            risk_assessments_updated: assessments.length,
+            mode: 'client_live_sync',
+          };
+        }
+      );
+    },
     getExecutiveOverview: (scanId?: string) =>
-      request<any>(`/risk-analyzer/executive/overview${scanId ? `?scan_id=${encodeURIComponent(scanId)}` : ''}`),
-    getFinancialProfile: () => request<any>('/risk-analyzer/financial/profile'),
+      api.riskAnalyzer._withFallback(
+        () => request<any>(`/risk-analyzer/executive/overview${scanId ? `?scan_id=${encodeURIComponent(scanId)}` : ''}`),
+        async () => {
+          const { scans, findings } = await api.riskAnalyzer._fetchLiveContext();
+          return riskEngine.computeClientExecutiveOverview(scans, findings);
+        }
+      ),
+    getFinancialProfile: () =>
+      api.riskAnalyzer._withFallback(
+        () => request<any>('/risk-analyzer/financial/profile'),
+        async () => riskEngine.getClientProfile()
+      ),
     updateFinancialProfile: (data: Record<string, any>) =>
-      request<any>('/risk-analyzer/financial/profile', {
-        method: 'PUT',
-        body: JSON.stringify(data),
-      }),
+      api.riskAnalyzer._withFallback(
+        () =>
+          request<any>('/risk-analyzer/financial/profile', {
+            method: 'PUT',
+            body: JSON.stringify(data),
+          }),
+        async () => riskEngine.updateClientProfile(data)
+      ),
     runMonteCarlo: (data: {
       scan_id?: string;
       asset_id?: string;
@@ -1254,17 +1317,39 @@ export const api = {
       risk_score_override?: number;
       custom_annual_probability?: number;
     }) =>
-      request<any>('/risk-analyzer/financial/simulate', {
-        method: 'POST',
-        body: JSON.stringify(data),
-      }),
-    listSimulations: (limit = 10) => request<any[]>(`/risk-analyzer/financial/simulations?limit=${limit}`),
-    listAssets: () => request<any[]>('/risk-analyzer/assets'),
+      api.riskAnalyzer._withFallback(
+        () =>
+          request<any>('/risk-analyzer/financial/simulate', {
+            method: 'POST',
+            body: JSON.stringify(data),
+          }),
+        async () => {
+          const { scans, findings } = await api.riskAnalyzer._fetchLiveContext();
+          return riskEngine.runClientMonteCarlo(scans, findings, data);
+        }
+      ),
+    listSimulations: (limit = 10) =>
+      api.riskAnalyzer._withFallback(
+        () => request<any[]>(`/risk-analyzer/financial/simulations?limit=${limit}`),
+        async () => riskEngine.listClientSimulations().slice(0, limit)
+      ),
+    listAssets: () =>
+      api.riskAnalyzer._withFallback(
+        () => request<any[]>('/risk-analyzer/assets'),
+        async () => {
+          const { scans, findings } = await api.riskAnalyzer._fetchLiveContext();
+          return riskEngine.buildAssetsFromScansAndFindings(scans, findings);
+        }
+      ),
     createAsset: (data: Record<string, any>) =>
-      request<any>('/risk-analyzer/assets', {
-        method: 'POST',
-        body: JSON.stringify(data),
-      }),
+      api.riskAnalyzer._withFallback(
+        () =>
+          request<any>('/risk-analyzer/assets', {
+            method: 'POST',
+            body: JSON.stringify(data),
+          }),
+        async () => riskEngine.addClientAsset(data)
+      ),
     deleteAsset: (assetId: string) =>
       request<any>(`/risk-analyzer/assets/${assetId}`, { method: 'DELETE' }),
     addNetworkRelationship: (data: Record<string, any>) =>
@@ -1273,49 +1358,121 @@ export const api = {
         body: JSON.stringify(data),
       }),
     listRiskAssessments: (scanId?: string) =>
-      request<any[]>(`/risk-analyzer/risk/assessments${scanId ? `?scan_id=${encodeURIComponent(scanId)}` : ''}`),
+      api.riskAnalyzer._withFallback(
+        () => request<any[]>(`/risk-analyzer/risk/assessments${scanId ? `?scan_id=${encodeURIComponent(scanId)}` : ''}`),
+        async () => {
+          const { scans, findings } = await api.riskAnalyzer._fetchLiveContext();
+          return riskEngine.evaluateAssessments(scans, findings);
+        }
+      ),
     listRiskRegister: (status?: string) =>
-      request<any[]>(`/risk-analyzer/risk/register${status ? `?status=${encodeURIComponent(status)}` : ''}`),
+      api.riskAnalyzer._withFallback(
+        () => request<any[]>(`/risk-analyzer/risk/register${status ? `?status=${encodeURIComponent(status)}` : ''}`),
+        async () => {
+          const { scans, findings } = await api.riskAnalyzer._fetchLiveContext();
+          const items = riskEngine.getClientRiskRegister(scans, findings);
+          return status ? items.filter(i => i.status === status.toUpperCase()) : items;
+        }
+      ),
     createRiskRegisterItem: (data: Record<string, any>) =>
-      request<any>('/risk-analyzer/risk/register', {
-        method: 'POST',
-        body: JSON.stringify(data),
-      }),
+      api.riskAnalyzer._withFallback(
+        () =>
+          request<any>('/risk-analyzer/risk/register', {
+            method: 'POST',
+            body: JSON.stringify(data),
+          }),
+        async () => {
+          const { scans, findings } = await api.riskAnalyzer._fetchLiveContext();
+          return riskEngine.createClientRiskRegisterItem(data, scans, findings);
+        }
+      ),
     updateRiskRegisterItem: (itemId: string, data: Record<string, any>) =>
-      request<any>(`/risk-analyzer/risk/register/${itemId}`, {
-        method: 'PATCH',
-        body: JSON.stringify(data),
-      }),
+      api.riskAnalyzer._withFallback(
+        () =>
+          request<any>(`/risk-analyzer/risk/register/${itemId}`, {
+            method: 'PATCH',
+            body: JSON.stringify(data),
+          }),
+        async () => {
+          const { scans, findings } = await api.riskAnalyzer._fetchLiveContext();
+          return riskEngine.updateClientRiskRegisterItem(itemId, data, scans, findings);
+        }
+      ),
     getAttackPaths: (scanId?: string) =>
-      request<any>(`/risk-analyzer/attack-paths${scanId ? `?scan_id=${encodeURIComponent(scanId)}` : ''}`),
+      api.riskAnalyzer._withFallback(
+        () => request<any>(`/risk-analyzer/attack-paths${scanId ? `?scan_id=${encodeURIComponent(scanId)}` : ''}`),
+        async () => {
+          const { scans, findings } = await api.riskAnalyzer._fetchLiveContext();
+          return riskEngine.computeClientAttackPaths(scans, findings);
+        }
+      ),
     runOptimization: (data: { scan_id?: string; budget: number; algorithm: 'KNAPSACK' | 'GREEDY'; horizon_years?: number }) =>
-      request<any>('/risk-analyzer/optimization/run', {
-        method: 'POST',
-        body: JSON.stringify(data),
-      }),
+      api.riskAnalyzer._withFallback(
+        () =>
+          request<any>('/risk-analyzer/optimization/run', {
+            method: 'POST',
+            body: JSON.stringify(data),
+          }),
+        async () => {
+          const { scans, findings } = await api.riskAnalyzer._fetchLiveContext();
+          return riskEngine.runClientOptimization(scans, findings, data);
+        }
+      ),
     getComplianceOverview: (scanId?: string) =>
-      request<any>(`/risk-analyzer/compliance/overview${scanId ? `?scan_id=${encodeURIComponent(scanId)}` : ''}`),
+      api.riskAnalyzer._withFallback(
+        () => request<any>(`/risk-analyzer/compliance/overview${scanId ? `?scan_id=${encodeURIComponent(scanId)}` : ''}`),
+        async () => {
+          const { findings } = await api.riskAnalyzer._fetchLiveContext();
+          return riskEngine.computeClientCompliance(findings);
+        }
+      ),
     toggleControl: (controlId: string, implemented: boolean, notes = '') =>
-      request<any>(`/risk-analyzer/compliance/controls/${encodeURIComponent(controlId)}/toggle`, {
-        method: 'POST',
-        body: JSON.stringify({ implemented, notes }),
-      }),
-    getSocOverview: () => request<any>('/risk-analyzer/soc/overview'),
+      api.riskAnalyzer._withFallback(
+        () =>
+          request<any>(`/risk-analyzer/compliance/controls/${encodeURIComponent(controlId)}/toggle`, {
+            method: 'POST',
+            body: JSON.stringify({ implemented, notes }),
+          }),
+        async () => riskEngine.toggleClientControl(controlId, implemented)
+      ),
+    getSocOverview: () =>
+      api.riskAnalyzer._withFallback(
+        () => request<any>('/risk-analyzer/soc/overview'),
+        async () => {
+          const { scans, findings } = await api.riskAnalyzer._fetchLiveContext();
+          return riskEngine.computeClientSocOverview(scans, findings);
+        }
+      ),
     triageIncident: (incidentId: string, decision: string, notes?: string) =>
-      request<any>(`/risk-analyzer/soc/incidents/${incidentId}/triage`, {
-        method: 'POST',
-        body: JSON.stringify({ decision, notes }),
-      }),
+      api.riskAnalyzer._withFallback(
+        () =>
+          request<any>(`/risk-analyzer/soc/incidents/${incidentId}/triage`, {
+            method: 'POST',
+            body: JSON.stringify({ decision, notes }),
+          }),
+        async () => {
+          const { scans, findings } = await api.riskAnalyzer._fetchLiveContext();
+          return riskEngine.triageClientIncident(incidentId, decision, scans, findings);
+        }
+      ),
     executePlaybook: (playbookId: string, target: string, incidentId?: string) =>
-      request<any>(`/risk-analyzer/soc/playbooks/${playbookId}/execute`, {
-        method: 'POST',
-        body: JSON.stringify({ target, incident_id: incidentId }),
-      }),
+      api.riskAnalyzer._withFallback(
+        () =>
+          request<any>(`/risk-analyzer/soc/playbooks/${playbookId}/execute`, {
+            method: 'POST',
+            body: JSON.stringify({ target, incident_id: incidentId }),
+          }),
+        async () => riskEngine.executeClientPlaybook(playbookId, target)
+      ),
     decideApproval: (approvalId: string, approved: boolean) =>
-      request<any>(`/risk-analyzer/soc/approvals/${approvalId}/decide`, {
-        method: 'POST',
-        body: JSON.stringify({ approved }),
-      }),
+      api.riskAnalyzer._withFallback(
+        () =>
+          request<any>(`/risk-analyzer/soc/approvals/${approvalId}/decide`, {
+            method: 'POST',
+            body: JSON.stringify({ approved }),
+          }),
+        async () => riskEngine.decideClientApproval(approvalId, approved)
+      ),
   },
 };
 

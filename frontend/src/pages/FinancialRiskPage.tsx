@@ -22,9 +22,11 @@ export function FinancialRiskPage() {
   const [running, setRunning] = useState(false);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   const init = async () => {
     try {
+      setError(null);
       const [prof, assetList, sims] = await Promise.all([
         api.riskAnalyzer.getFinancialProfile(),
         api.riskAnalyzer.listAssets().catch(() => []),
@@ -39,8 +41,8 @@ export function FinancialRiskPage() {
         const firstSim = await api.riskAnalyzer.runMonteCarlo({ simulation_count: 5000, random_seed: 42 });
         setSimResult(firstSim);
       }
-    } catch (e) {
-      console.error(e);
+    } catch (e: any) {
+      setError(e?.message || 'Failed to initialize financial simulation engine');
     }
   };
 
@@ -109,6 +111,12 @@ export function FinancialRiskPage() {
       {notice && (
         <div className="card mb-4" style={{ padding: '12px 18px', borderColor: 'rgba(52,211,153,0.4)' }}>
           <span style={{ color: 'var(--accent-green)' }}>{notice}</span>
+        </div>
+      )}
+
+      {error && (
+        <div className="card mb-4" style={{ padding: 16, borderColor: 'rgba(255,69,58,0.4)' }}>
+          <span className="text-critical">{error}</span>
         </div>
       )}
 

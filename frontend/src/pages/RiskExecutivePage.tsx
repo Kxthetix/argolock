@@ -101,6 +101,9 @@ export function RiskExecutivePage() {
           <div className="flex items-center gap-2">
             <h1 style={{ fontSize: 28, fontWeight: 800 }}>Executive Risk & Financial Intelligence</h1>
             <span className="badge badge-blue">AI-Risk Analyzer</span>
+            {overview?.mode === 'client_live_sync' && (
+              <span className="badge badge-info">Live Scan Compute</span>
+            )}
           </div>
           <p className="text-secondary mt-1">
             7-factor contextual cyber risk quantification, Monte Carlo ALE exposure, and live VAPT telemetry

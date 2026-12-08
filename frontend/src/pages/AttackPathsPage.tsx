@@ -6,6 +6,7 @@ export function AttackPathsPage() {
   const [data, setData] = useState<any>(null);
   const [assets, setAssets] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [showAssetForm, setShowAssetForm] = useState(false);
   const [newAssetName, setNewAssetName] = useState('');
   const [newAssetHost, setNewAssetHost] = useState('');
@@ -14,12 +15,15 @@ export function AttackPathsPage() {
   const load = async () => {
     try {
       setLoading(true);
+      setError(null);
       const [ap, assetList] = await Promise.all([
         api.riskAnalyzer.getAttackPaths(),
         api.riskAnalyzer.listAssets().catch(() => []),
       ]);
       setData(ap);
       setAssets(assetList);
+    } catch (e: any) {
+      setError(e?.message || 'Failed to compute attack paths');
     } finally {
       setLoading(false);
     }
@@ -62,6 +66,12 @@ export function AttackPathsPage() {
           </button>
         </div>
       </div>
+
+      {error && (
+        <div className="card mb-4" style={{ padding: 16, borderColor: 'rgba(255,69,58,0.4)' }}>
+          <span className="text-critical">{error}</span>
+        </div>
+      )}
 
       {showAssetForm && (
         <form className="card mb-6" onSubmit={handleCreateAsset}>

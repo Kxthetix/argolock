@@ -16,16 +16,20 @@ export function InvestmentOptimizerPage() {
   const [algorithm, setAlgorithm] = useState<'KNAPSACK' | 'GREEDY'>('KNAPSACK');
   const [result, setResult] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   const runOptimization = async (b = budget, algo = algorithm) => {
     try {
       setLoading(true);
+      setError(null);
       const data = await api.riskAnalyzer.runOptimization({
         budget: b,
         algorithm: algo,
         horizon_years: 1,
       });
       setResult(data);
+    } catch (e: any) {
+      setError(e?.message || 'Failed to optimize portfolio');
     } finally {
       setLoading(false);
     }
@@ -71,6 +75,12 @@ export function InvestmentOptimizerPage() {
           </button>
         </div>
       </div>
+
+      {error && (
+        <div className="card mb-4" style={{ padding: 16, borderColor: 'rgba(255,69,58,0.4)' }}>
+          <span className="text-critical">{error}</span>
+        </div>
+      )}
 
       {opt && (
         <>
