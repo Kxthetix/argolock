@@ -28,6 +28,13 @@ async def connect_db() -> None:
     await _db["evidence_records"].create_index("finding_id")
     await _db["vapt_audit_logs"].create_index("id", unique=True)
     await _db["vapt_audit_logs"].create_index("asset_id")
+    await _db["risk_assets"].create_index("id", unique=True)
+    await _db["risk_assessments"].create_index("id", unique=True)
+    await _db["risk_assessments"].create_index("scan_id")
+    await _db["financial_simulations"].create_index("id", unique=True)
+    await _db["risk_register"].create_index("id", unique=True)
+    await _db["soc_incidents"].create_index("id", unique=True)
+    await _db["compliance_controls"].create_index("control_id", unique=True)
     logger.info("✅ MongoDB connected and indexes created")
 
 

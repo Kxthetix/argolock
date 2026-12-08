@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import {
-  LayoutDashboard, Scan, FileText, Activity, Shield, Cpu, ShieldCheck, Crosshair, LogOut, LogIn
+  LayoutDashboard, Scan, FileText, Activity, Shield, Cpu, ShieldCheck, Crosshair, LogOut, LogIn,
+  DollarSign, GitBranch, TrendingUp, ClipboardCheck, Siren, BarChart3
 } from 'lucide-react';
 import { authApi, clearAuthSession, getStoredToken } from '../lib/api';
 
@@ -12,6 +13,15 @@ const navItems: { to: string; label: string; icon: any; exact?: boolean }[] = [
   { to: '/validation-center', label: 'VAPT Center', icon: ShieldCheck },
   { to: '/findings', label: 'Findings', icon: Shield },
   { to: '/reports', label: 'Reports', icon: FileText },
+];
+
+const riskNavItems: { to: string; label: string; icon: any }[] = [
+  { to: '/risk-executive', label: 'Executive Risk', icon: BarChart3 },
+  { to: '/financial-risk', label: 'Financial & Monte Carlo', icon: DollarSign },
+  { to: '/attack-paths', label: 'Attack Paths', icon: GitBranch },
+  { to: '/investment-optimizer', label: 'ROI Optimizer', icon: TrendingUp },
+  { to: '/compliance', label: 'Compliance & Register', icon: ClipboardCheck },
+  { to: '/soc-operations', label: 'SOC & Playbooks', icon: Siren },
 ];
 
 export function Sidebar() {
@@ -65,6 +75,18 @@ export function Sidebar() {
             key={to}
             to={to}
             end={exact}
+            className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
+          >
+            <Icon className="nav-icon" />
+            <span>{label}</span>
+          </NavLink>
+        ))}
+
+        <div className="nav-section-label" style={{ marginTop: 16 }}>AI Risk Analyzer</div>
+        {riskNavItems.map(({ to, label, icon: Icon }) => (
+          <NavLink
+            key={to}
+            to={to}
             className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
           >
             <Icon className="nav-icon" />

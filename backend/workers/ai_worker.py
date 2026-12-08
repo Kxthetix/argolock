@@ -219,6 +219,74 @@ def run_ai_analysis(self, scan_results_or_scan_id: Any, scan_id: str | None = No
             db=db,
         )
 
+        # ── Auto-Sync into Integrated AI-Risk Analyzer ────────────────────────────
+        try:
+            from app.engines.risk_quantification_engine import RiskEngine
+            from app.models.risk_analyzer_models import (
+                AssetCriticality, AssetEnvironment, AssetType, DataClassification,
+                RiskAsset, RiskAssessmentRecord, RiskRegisterItem, SOCIncident, utc_now_iso,
+            )
+            from app.services.risk_analyzer_service import _extract_host, _stable_asset_id
+
+            host = _extract_host(target_host or "target")
+            aid = _stable_asset_id(host)
+            is_local = any(tok in host.lower() for tok in ("127.0.0.1", "localhost"))
+            asset_obj = RiskAsset(
+                id=aid,
+                name=host,
+                hostname_or_url=target_host or host,
+                asset_type=AssetType.WEB_APPLICATION if str(target_host).startswith("http") else AssetType.SERVER,
+                criticality=AssetCriticality.HIGH,
+                environment=AssetEnvironment.DEVELOPMENT if is_local else AssetEnvironment.PRODUCTION,
+                data_classification=DataClassification.CONFIDENTIAL,
+                internet_exposed=not is_local,
+                scan_ids=[scan_id],
+            )
+            db["risk_assets"].update_one({"id": aid}, {"$set": asset_obj.model_dump()}, upsert=True)
+            for idx, f in enumerate(finding_dicts):
+                out = RiskEngine.evaluate(asset=asset_obj, finding=f)
+                rec = RiskAssessmentRecord(
+                    id=f"risk-{f.get('id', idx)}",
+                    scan_id=scan_id,
+                    finding_id=str(f.get("id", idx)),
+                    finding_title=str(f.get("title") or "Security Finding"),
+                    asset_id=aid,
+                    asset_name=host,
+                    cvss_score=out.input_snapshot.get("cvss_score", 0.0),
+                    final_risk_score=out.final_risk_score,
+                    risk_level=out.risk_level,
+                    likelihood_score=out.likelihood_score,
+                    impact_score=out.impact_score,
+                    exposure_score=out.exposure_score,
+                    exploitability_score=out.exploitability_score,
+                    validation_score=out.validation_score,
+                    control_score=out.control_score,
+                    business_criticality_score=out.business_criticality_score,
+                    factors_snapshot=out.factors_snapshot,
+                    explanation=out.explanation,
+                    risk_reducers=out.risk_reducers,
+                    configuration_snapshot=out.configuration_snapshot,
+                    input_snapshot=out.input_snapshot,
+                )
+                db["risk_assessments"].update_one({"id": rec.id}, {"$set": rec.model_dump()}, upsert=True)
+                sev_l = str(f.get("severity") or "info").lower()
+                if sev_l in ("critical", "high"):
+                    inc_id = f"inc-{rec.finding_id}"
+                    if not db["soc_incidents"].find_one({"id": inc_id}):
+                        db["soc_incidents"].insert_one(SOCIncident(
+                            id=inc_id,
+                            incident_number=f"INC-ARGO-{1000 + idx}",
+                            title=rec.finding_title,
+                            severity=sev_l.upper(),
+                            scan_id=scan_id,
+                            finding_id=rec.finding_id,
+                            asset_name=host,
+                            financial_exposure=round(rec.final_risk_score * 2200.0, 2),
+                        ).model_dump())
+            _log(scan_id, "info", f"Synced {len(finding_dicts)} findings into AI-Risk Analyzer.", "risk-analyzer")
+        except Exception as sync_err:
+            logger.warning(f"Non-fatal AI-Risk Analyzer post-scan sync error: {sync_err}")
+
         # ── Final Status Determination ─────────────────────────────────────────────
         final_status = orchestrator.evaluate_scan_final_status(scan_id, db=db)
         final_status_str = final_status.value if hasattr(final_status, "value") else str(final_status)

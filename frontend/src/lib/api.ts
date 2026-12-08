@@ -1232,6 +1232,91 @@ export const api = {
         body: JSON.stringify(finding),
       }),
   },
+
+  riskAnalyzer: {
+    syncAll: (scanId?: string) =>
+      request<any>(`/risk-analyzer/sync-all${scanId ? `?scan_id=${encodeURIComponent(scanId)}` : ''}`, {
+        method: 'POST',
+      }),
+    getExecutiveOverview: (scanId?: string) =>
+      request<any>(`/risk-analyzer/executive/overview${scanId ? `?scan_id=${encodeURIComponent(scanId)}` : ''}`),
+    getFinancialProfile: () => request<any>('/risk-analyzer/financial/profile'),
+    updateFinancialProfile: (data: Record<string, any>) =>
+      request<any>('/risk-analyzer/financial/profile', {
+        method: 'PUT',
+        body: JSON.stringify(data),
+      }),
+    runMonteCarlo: (data: {
+      scan_id?: string;
+      asset_id?: string;
+      simulation_count?: number;
+      random_seed?: number;
+      risk_score_override?: number;
+      custom_annual_probability?: number;
+    }) =>
+      request<any>('/risk-analyzer/financial/simulate', {
+        method: 'POST',
+        body: JSON.stringify(data),
+      }),
+    listSimulations: (limit = 10) => request<any[]>(`/risk-analyzer/financial/simulations?limit=${limit}`),
+    listAssets: () => request<any[]>('/risk-analyzer/assets'),
+    createAsset: (data: Record<string, any>) =>
+      request<any>('/risk-analyzer/assets', {
+        method: 'POST',
+        body: JSON.stringify(data),
+      }),
+    deleteAsset: (assetId: string) =>
+      request<any>(`/risk-analyzer/assets/${assetId}`, { method: 'DELETE' }),
+    addNetworkRelationship: (data: Record<string, any>) =>
+      request<any>('/risk-analyzer/network/relationships', {
+        method: 'POST',
+        body: JSON.stringify(data),
+      }),
+    listRiskAssessments: (scanId?: string) =>
+      request<any[]>(`/risk-analyzer/risk/assessments${scanId ? `?scan_id=${encodeURIComponent(scanId)}` : ''}`),
+    listRiskRegister: (status?: string) =>
+      request<any[]>(`/risk-analyzer/risk/register${status ? `?status=${encodeURIComponent(status)}` : ''}`),
+    createRiskRegisterItem: (data: Record<string, any>) =>
+      request<any>('/risk-analyzer/risk/register', {
+        method: 'POST',
+        body: JSON.stringify(data),
+      }),
+    updateRiskRegisterItem: (itemId: string, data: Record<string, any>) =>
+      request<any>(`/risk-analyzer/risk/register/${itemId}`, {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+      }),
+    getAttackPaths: (scanId?: string) =>
+      request<any>(`/risk-analyzer/attack-paths${scanId ? `?scan_id=${encodeURIComponent(scanId)}` : ''}`),
+    runOptimization: (data: { scan_id?: string; budget: number; algorithm: 'KNAPSACK' | 'GREEDY'; horizon_years?: number }) =>
+      request<any>('/risk-analyzer/optimization/run', {
+        method: 'POST',
+        body: JSON.stringify(data),
+      }),
+    getComplianceOverview: (scanId?: string) =>
+      request<any>(`/risk-analyzer/compliance/overview${scanId ? `?scan_id=${encodeURIComponent(scanId)}` : ''}`),
+    toggleControl: (controlId: string, implemented: boolean, notes = '') =>
+      request<any>(`/risk-analyzer/compliance/controls/${encodeURIComponent(controlId)}/toggle`, {
+        method: 'POST',
+        body: JSON.stringify({ implemented, notes }),
+      }),
+    getSocOverview: () => request<any>('/risk-analyzer/soc/overview'),
+    triageIncident: (incidentId: string, decision: string, notes?: string) =>
+      request<any>(`/risk-analyzer/soc/incidents/${incidentId}/triage`, {
+        method: 'POST',
+        body: JSON.stringify({ decision, notes }),
+      }),
+    executePlaybook: (playbookId: string, target: string, incidentId?: string) =>
+      request<any>(`/risk-analyzer/soc/playbooks/${playbookId}/execute`, {
+        method: 'POST',
+        body: JSON.stringify({ target, incident_id: incidentId }),
+      }),
+    decideApproval: (approvalId: string, approved: boolean) =>
+      request<any>(`/risk-analyzer/soc/approvals/${approvalId}/decide`, {
+        method: 'POST',
+        body: JSON.stringify({ approved }),
+      }),
+  },
 };
 
 // ── Date Utility ─────────────────────────────────────────────────────────────

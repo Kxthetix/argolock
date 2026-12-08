@@ -11,6 +11,12 @@ import { AgentsPage } from './pages/AgentsPage';
 import { ToolStatusPage } from './pages/ToolStatusPage';
 import { VaptValidationCenter } from './pages/VaptValidationCenter';
 import { V17HubPage } from './pages/V17HubPage';
+import { RiskExecutivePage } from './pages/RiskExecutivePage';
+import { FinancialRiskPage } from './pages/FinancialRiskPage';
+import { AttackPathsPage } from './pages/AttackPathsPage';
+import { InvestmentOptimizerPage } from './pages/InvestmentOptimizerPage';
+import { ComplianceRiskRegisterPage } from './pages/ComplianceRiskRegisterPage';
+import { SocOperationsPage } from './pages/SocOperationsPage';
 import { LoginPage } from './pages/LoginPage';
 import { OAuthCallback } from './pages/OAuthCallback';
 
@@ -40,6 +46,12 @@ export default function App() {
                   <Route path="/tool-status" element={<ToolStatusPage />} />
                   <Route path="/validation-center" element={<VaptValidationCenter />} />
                   <Route path="/platform" element={<V17HubPage />} />
+                  <Route path="/risk-executive" element={<RiskExecutivePage />} />
+                  <Route path="/financial-risk" element={<FinancialRiskPage />} />
+                  <Route path="/attack-paths" element={<AttackPathsPage />} />
+                  <Route path="/investment-optimizer" element={<InvestmentOptimizerPage />} />
+                  <Route path="/compliance" element={<ComplianceRiskRegisterPage />} />
+                  <Route path="/soc-operations" element={<SocOperationsPage />} />
                   <Route path="/v17" element={<Navigate to="/platform" replace />} />
                   <Route path="*" element={<Navigate to="/dashboard" replace />} />
                 </Routes>
