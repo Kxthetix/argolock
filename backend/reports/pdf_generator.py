@@ -416,8 +416,8 @@ async def generate_pdf(report_data: Dict[str, Any], scan_id: str) -> str:
         "version": "1.0",
         "generated_at": generated_at_str,
         "data": {
-            "provider": settings.ai_provider,
-            "model": settings.openai_model if settings.ai_provider == "openai" else (settings.anthropic_model if settings.ai_provider == "claude" else settings.ollama_model),
+            "provider": "argolock-native-runtime",
+            "model": settings.native_classifier_model_version or "deterministic-fallback",
             "status": "completed"
         }
     }

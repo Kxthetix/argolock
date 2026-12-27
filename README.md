@@ -1,15 +1,15 @@
-# 🔒 ArgoLock — AI-Powered VAPT Platform
+# 🔒 ArgoLock — Evidence-Driven VAPT Platform
 
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-argolock.vercel.app-6366f1?style=for-the-badge&logo=vercel)](https://argolock.vercel.app)
 [![GitHub](https://img.shields.io/badge/GitHub-Kxthetix%2Fargolock-24292e?style=for-the-badge&logo=github)](https://github.com/Kxthetix/argolock)
 
-ArgoLock is a fully automated **Vulnerability Assessment & Penetration Testing (VAPT)** platform powered by AI. It orchestrates industry-standard security tools, analyzes results with AI, and generates professional PDF/JSON security reports.
+ArgoLock is an automated **Vulnerability Assessment & Penetration Testing (VAPT)** platform. It orchestrates security tools, validates findings with supporting evidence, and produces PDF/JSON reports. Native classifier inference is optional and remains unavailable until a local artifact is configured.
 
 ---
 
 ## 🚀 Live Demo
 
-Visit **https://argolock.vercel.app** — all features work in demo mode with realistic sample data (no backend required).
+The hosted frontend requires a configured backend for scans and findings. When the backend is unavailable, scan actions report an error instead of showing synthetic scan results.
 Live Backend API Docs: **https://argolock.onrender.com/api/docs**
 
 ---
@@ -19,7 +19,7 @@ Live Backend API Docs: **https://argolock.onrender.com/api/docs**
 | Feature | Description |
 |---------|-------------|
 | 🔍 **Automated Scanning** | Nmap, Nuclei, Nikto, Subfinder, SQLmap orchestration |
-| 🤖 **AI Analysis** | GPT-4 powered vulnerability analysis and remediation advice |
+| 🧠 **Native Intelligence** | Local finding classifier with digest-verified artifacts and shadow-only rollout |
 | 📊 **Real-time Dashboard** | Live scan progress, severity charts, active scan monitoring |
 | 📋 **Findings Management** | CVSS scores, OWASP mapping, PoC details, CVE references |
 | 📄 **Professional Reports** | Executive summaries, PDF/JSON export, risk scoring |
@@ -35,14 +35,15 @@ argolock/
 │   ├── src/
 │   │   ├── pages/     # Dashboard, Scans, Findings, Reports, V1.7 Hub
 │   │   ├── components/# Sidebar, ScanForm, FindingsTable, etc.
-│   │   └── lib/       # API client (with demo mode), mock data
+│   │   └── lib/       # API client and typed runtime status
 │   └── vercel.json    # Vercel deployment config
 │
 ├── backend/           # FastAPI + Python
 │   ├── app/           # API routers, models, services (Control plane, scope gate)
-│   ├── agents/        # AI agents (vulnerability, risk scoring, remediation, report, shannon)
-│   ├── ai_providers/  # Multi-LLM provider abstraction (OpenAI, Claude, Ollama)
-│   ├── prompts/       # AI agent instruction prompts
+│   ├── agents/        # Agent adapters and deterministic fallback flows
+│   ├── ai_providers/  # Fail-closed compatibility adapter
+│   ├── native_intelligence/ # Local preparation, training, and inference
+│   ├── prompts/       # Legacy agent prompt templates
 │   ├── reports/       # Report generation engine & HTML templates
 │   ├── tools/         # Tool wrappers & resilient Python fallbacks (nmap, naabu, etc.)
 │   ├── workers/       # Distributed Celery task workers (recon, scanner, exploit, ai)
@@ -76,7 +77,7 @@ pip install -r requirements.txt
 
 # Copy and configure environment
 copy .env.example .env
-# Edit .env: set OPENAI_API_KEY, adjust MongoDB/Redis URLs if needed
+# Edit .env: configure MongoDB and Redis URLs if needed
 
 # Start the backend API
 uvicorn app.main:app --reload --port 8000
@@ -97,7 +98,7 @@ celery -A workers.celery_app worker -Q scanner -n scanner@%h --loglevel=info -P 
 cd backend; venv\Scripts\activate
 celery -A workers.celery_app worker -Q exploit -n exploit@%h --loglevel=info -P solo
 
-# Terminal 5 - AI worker
+# Terminal 5 - local intelligence and reporting worker
 cd backend; venv\Scripts\activate
 celery -A workers.celery_app worker -Q ai -n ai@%h --loglevel=info -P solo
 ```
@@ -142,7 +143,7 @@ Services:
 
 ## ☁️ Deploying to Vercel (Frontend Only)
 
-The frontend works **without a backend** in demo mode with realistic sample data.
+The frontend requires a backend to run scans, retrieve findings, approve stages, or review results. It does not create local scan or finding substitutes when the backend is unavailable.
 
 1. Fork this repository
 2. Connect to Vercel → Import the `argolock` repository
@@ -160,9 +161,10 @@ VITE_API_URL=https://your-backend.railway.app/api
 
 ### Backend (`.env`)
 ```env
-# AI Provider
-OPENAI_API_KEY=sk-your-key-here
-AI_PROVIDER=openai
+# Optional native classifier shadow configuration. No provider keys are used.
+NATIVE_CLASSIFIER_ARTIFACT_PATH=
+NATIVE_CLASSIFIER_ARTIFACT_SHA256=
+NATIVE_CLASSIFIER_MODEL_VERSION=
 
 # Database
 MONGODB_URL=mongodb://localhost:27017
@@ -178,7 +180,7 @@ CORS_ORIGINS=["http://localhost:5173","https://argolock.vercel.app"]
 
 ### Frontend (`.env.local`)
 ```env
-# Leave empty for demo mode, or set to your backend URL:
+# Backend API URL:
 VITE_API_URL=http://localhost:8000/api
 ```
 
@@ -190,7 +192,7 @@ VITE_API_URL=http://localhost:8000/api
 
 **Backend**: FastAPI, Pydantic, Motor (async MongoDB), Celery
 
-**AI**: OpenAI GPT-4o / Claude 3.5 / Ollama (configurable)
+**Native intelligence**: Local classifier training and digest-verified shadow inference; no provider key required
 
 **Security Tools**: Nmap, Nuclei, Nikto, Subfinder, SQLmap, OWASP ZAP
 
@@ -204,4 +206,4 @@ Visit the **[Live Demo](https://argolock.vercel.app)** to see all features in ac
 
 ---
 
-*Built with ❤️ by ArgoLock — AI-Powered Security*
+*Built with ❤️ by ArgoLock — Evidence-Driven Security*

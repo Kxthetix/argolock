@@ -22,14 +22,11 @@ class Settings(BaseSettings):
     celery_broker_url: str = "redis://redis:6379/0"
     celery_result_backend: str = "redis://redis:6379/1"
 
-    # ── AI Provider ───────────────────────────────────────────────────────────
-    ai_provider: str = "openai"          # openai | claude | ollama
-    openai_api_key: Optional[str] = None
-    openai_model: str = "gpt-4o"
-    anthropic_api_key: Optional[str] = None
-    anthropic_model: str = "claude-3-5-sonnet-20241022"
-    ollama_base_url: str = "http://ollama:11434"
-    ollama_model: str = "llama3"
+    # ── Native Intelligence ───────────────────────────────────────────────────
+    native_classifier_artifact_path: Optional[str] = None
+    native_classifier_artifact_sha256: Optional[str] = None
+    native_classifier_model_version: Optional[str] = None
+    native_classifier_shadow_enabled: bool = True
 
     # ── Tool Execution ────────────────────────────────────────────────────────
     tool_execution_mode: str = "subprocess"  # docker | subprocess

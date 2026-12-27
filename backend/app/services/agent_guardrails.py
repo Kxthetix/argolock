@@ -4,7 +4,7 @@ Implements:
 1. Per-agent turn limits
 2. Repeat-call and oscillating loop detection
 3. Reflector for non-action or conversational replies
-4. Token and cost budget tracking per mission
+4. Token and execution budget tracking per mission
 """
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ class RepeatCallLoopException(Exception):
 
 
 class BudgetExceededException(Exception):
-    """Raised when mission token or monetary budget is exhausted."""
+    """Raised when a mission exceeds its token budget."""
     pass
 
 
@@ -42,15 +42,6 @@ class MissionUsage(BaseModel):
 class AgentGuardrails:
     """Runtime supervisor enforcing execution limits, safety interlocks, and loop prevention."""
 
-    # Default pricing per 1,000 tokens (USD)
-    COST_RATES = {
-        "default": {"prompt": 0.0025, "completion": 0.010},
-        "gpt-4o": {"prompt": 0.0025, "completion": 0.010},
-        "claude-3-5-sonnet": {"prompt": 0.003, "completion": 0.015},
-        "gemini-1.5-pro": {"prompt": 0.00125, "completion": 0.005},
-        "mock-provider": {"prompt": 0.0001, "completion": 0.0002},
-    }
-
     def __init__(
         self,
         default_max_turns: int = 10,
@@ -58,10 +49,12 @@ class AgentGuardrails:
         default_max_tokens: int = 100_000,
         default_max_cost_usd: float = 5.0,
     ):
+        # Retained as an argument for callers from older releases. Local
+        # inference does not invent a monetary cost from token estimates.
+        del default_max_cost_usd
         self.default_max_turns = default_max_turns
         self.default_repeat_threshold = default_repeat_threshold
         self.default_max_tokens = default_max_tokens
-        self.default_max_cost_usd = default_max_cost_usd
 
         # State storage (in-memory per runtime lifecycle)
         self._turn_counters: Dict[str, Dict[str, int]] = defaultdict(lambda: defaultdict(int))
@@ -229,22 +222,16 @@ class AgentGuardrails:
         completion_tokens: int,
         model_name: str = "default",
     ) -> MissionUsage:
-        """Accumulate token consumption and update estimated cost in USD."""
-        rates = self.COST_RATES.get(model_name.lower()) or self.COST_RATES["default"]
-        cost = (
-            (prompt_tokens / 1000.0) * rates["prompt"]
-            + (completion_tokens / 1000.0) * rates["completion"]
-        )
+        """Accumulate token estimates without inventing hosted-provider costs."""
+        del model_name
 
         usage = self._mission_usage[mission_id]
         usage.prompt_tokens += prompt_tokens
         usage.completion_tokens += completion_tokens
         usage.total_tokens += (prompt_tokens + completion_tokens)
-        usage.estimated_cost_usd += cost
 
         logger.debug(
-            f"[Guardrails] Mission {mission_id} usage: {usage.total_tokens} tokens, "
-            f"${usage.estimated_cost_usd:.4f} USD"
+            f"[Guardrails] Mission {mission_id} usage: {usage.total_tokens} estimated tokens"
         )
         return usage
 
@@ -265,7 +252,9 @@ class AgentGuardrails:
             (within_budget, message)
         """
         token_cap = max_tokens if max_tokens is not None else self.default_max_tokens
-        cost_cap = max_cost_usd if max_cost_usd is not None else self.default_max_cost_usd
+        # ``max_cost_usd`` remains accepted for compatibility but is not
+        # enforced without measured runtime costs.
+        del max_cost_usd
 
         usage = self._mission_usage[mission_id]
 
@@ -273,16 +262,6 @@ class AgentGuardrails:
             msg = (
                 f"Mission '{mission_id}' exceeded token budget: "
                 f"{usage.total_tokens} >= {token_cap} tokens."
-            )
-            logger.warning(f"[Guardrails] {msg}")
-            if raise_on_exceed:
-                raise BudgetExceededException(msg)
-            return False, msg
-
-        if usage.estimated_cost_usd >= cost_cap:
-            msg = (
-                f"Mission '{mission_id}' exceeded monetary budget: "
-                f"${usage.estimated_cost_usd:.4f} >= ${cost_cap:.2f} USD."
             )
             logger.warning(f"[Guardrails] {msg}")
             if raise_on_exceed:

@@ -217,7 +217,7 @@ export function LandingPage() {
             WebkitBackgroundClip: 'text',
             WebkitTextFillColor: 'transparent',
           }}>
-            Autonomous Pentesting & AI Remediation for Modern SaaS
+            Evidence-Driven VAPT for Modern SaaS
           </h1>
 
           <p style={{
@@ -226,7 +226,7 @@ export function LandingPage() {
             lineHeight: 1.65,
             maxWidth: '540px',
           }}>
-            ArgoLock deploys autonomous multi-agent security pipelines that discover attack surfaces, confirm real-world exploitability through safe sandbox probes, and generate precision code fixes.
+            ArgoLock coordinates scoped security scans, validates findings with supporting evidence, and calculates explainable risk. Native classifier predictions remain separate from confirmed findings.
           </p>
 
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', marginTop: '8px' }}>
@@ -281,8 +281,8 @@ export function LandingPage() {
             borderTop: '1px solid rgba(255, 255, 255, 0.06)',
           }}>
             <div>
-              <div style={{ fontSize: '20px', fontWeight: 900, color: '#fff' }}>6 Agents</div>
-              <div style={{ fontSize: '12px', color: 'rgba(255,255,255,0.45)', marginTop: 2 }}>Autonomous LLM Engine</div>
+              <div style={{ fontSize: '20px', fontWeight: 900, color: '#fff' }}>6 Agent Components</div>
+              <div style={{ fontSize: '12px', color: 'rgba(255,255,255,0.45)', marginTop: 2 }}>Local rules with optional classifier shadowing</div>
             </div>
             <div>
               <div style={{ fontSize: '20px', fontWeight: 900, color: '#00d4ff' }}>9 Scanners</div>
@@ -337,7 +337,7 @@ export function LandingPage() {
               { phase: '1. Reconnaissance', tool: 'Subfinder + Nmap + WhatWeb', status: 'Ready', color: '#00d4ff' },
               { phase: '2. Vulnerability Scan', tool: 'Nuclei + OWASP ZAP + Dalfox', status: 'Armed', color: '#818cf8' },
               { phase: '3. Safe Exploitation', tool: 'ExploitAgent Non-Destructive Sandbox', status: 'Active', color: '#a855f7' },
-              { phase: '4. AI Remediation', tool: 'Claude 3.5 Sonnet / GPT-4o Fix Engine', status: 'Online', color: '#34c759' },
+              { phase: '4. Local Analysis & Reporting', tool: 'Evidence validation, deterministic risk and reports', status: 'Ready', color: '#00d4ff' },
             ].map((item, idx) => (
               <div key={idx} style={{
                 background: 'rgba(255, 255, 255, 0.02)',
@@ -393,7 +393,7 @@ export function LandingPage() {
           {/* Sub-links */}
           <div style={{ display: 'flex', justifyContent: 'space-around', fontSize: '12px', color: 'rgba(255,255,255,0.5)' }}>
             <Link to="/agents" style={{ color: 'rgba(255,255,255,0.6)', textDecoration: 'none' }}>
-              Specialized AI Agents →
+              Agent Runtime Status →
             </Link>
             <Link to="/tool-status" style={{ color: 'rgba(255,255,255,0.6)', textDecoration: 'none' }}>
               Tool Health & Status →
@@ -426,7 +426,7 @@ export function LandingPage() {
               fontSize: '14px',
               margin: '20px 0',
             }}>
-              "If it cannot be safely verified in a non-destructive sandbox, it is not a confirmed finding. We test, verify, score CVSS, and generate remediation code."
+              "Findings require supporting evidence and validation. Risk calculations remain deterministic, and unavailable model tasks stay visibly unavailable."
             </blockquote>
           </div>
 
@@ -434,9 +434,9 @@ export function LandingPage() {
             <div style={{ display: 'flex', gap: '16px', background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.06)', borderRadius: '14px', padding: '24px' }}>
               <span style={{ fontSize: '28px' }}>🤖</span>
               <div>
-                <h3 style={{ fontSize: '16px', fontWeight: 700, color: '#fff', marginBottom: '6px' }}>Autonomous AI Agents</h3>
+                <h3 style={{ fontSize: '16px', fontWeight: 700, color: '#fff', marginBottom: '6px' }}>Evidence-Driven Analysis</h3>
                 <p style={{ fontSize: '13px', color: 'rgba(255,255,255,0.5)', lineHeight: 1.6 }}>
-                  Specialized agents parse scanner outputs, compute explainable CVSS scores, map findings to OWASP Top 10 categories, and generate ready-to-merge secure patches.
+                  Local agents normalize scanner output, apply deterministic risk scoring, and validate findings. A configured native classifier runs separately in shadow mode.
                 </p>
               </div>
             </div>
@@ -652,7 +652,7 @@ export function LandingPage() {
                 <li>✓ Parallel scan pipeline execution</li>
                 <li>✓ Deep port scan (real Nmap connect engine)</li>
                 <li>✓ Full MITRE ATT&CK & Cyber Kill Chain mapping</li>
-                <li>✓ AI remediation code patches (Python, JS, Go)</li>
+                <li>✓ Evidence validation and explainable risk scoring</li>
                 <li>✓ Evidence collector with SHA-256 integrity</li>
               </ul>
               <Link

@@ -27,10 +27,9 @@ argolock/
 cp .env.example .env
 ```
 
-Open `.env` and set your OpenAI API key:
-```
-OPENAI_API_KEY=sk-your-key-here
-```
+No AI provider key is required. Native classifier inference is optional and
+stays unavailable until a locally trained artifact path, SHA-256 digest, and
+model version are configured.
 
 ### 3. Start all services
 ```bash
@@ -59,36 +58,13 @@ Navigate to **http://localhost:3000**
 
 ## Configuration
 
-### AI Providers
+### Native Intelligence
 
-**OpenAI (default)**:
-```env
-AI_PROVIDER=openai
-OPENAI_API_KEY=sk-...
-OPENAI_MODEL=gpt-4o
-```
-
-**Anthropic Claude**:
-```env
-AI_PROVIDER=claude
-ANTHROPIC_API_KEY=sk-ant-...
-ANTHROPIC_MODEL=claude-3-5-sonnet-20241022
-```
-
-**Ollama (local, free)**:
-```env
-AI_PROVIDER=ollama
-OLLAMA_BASE_URL=http://ollama:11434
-OLLAMA_MODEL=llama3
-```
-
-Add `ollama` service to docker-compose.yml:
-```yaml
-ollama:
-  image: ollama/ollama:latest
-  volumes:
-    - ollama_data:/root/.ollama
-```
+The runtime has no hosted or external model dependency. To enable finding
+classification shadow inference, set `NATIVE_CLASSIFIER_ARTIFACT_PATH`,
+`NATIVE_CLASSIFIER_ARTIFACT_SHA256`, and `NATIVE_CLASSIFIER_MODEL_VERSION` to a
+locally trained and evaluated artifact. With those unset, deterministic
+fallbacks run and native classification is reported as unavailable.
 
 ### Tool Execution Mode
 

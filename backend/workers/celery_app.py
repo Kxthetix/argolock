@@ -84,7 +84,7 @@ celery_app.conf.update(
 def run_full_pipeline(self, scan_id: str, scan_data: dict):
     """
     Orchestrate the full VAPT pipeline.
-    Runs phases sequentially: recon → scan → exploit → AI analysis.
+    Runs phases sequentially: recon → scan → exploit → local analysis.
     """
     from workers.recon_worker import run_recon
     run_recon.delay(scan_id, scan_data)

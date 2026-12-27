@@ -1,6 +1,6 @@
-# 🛡️ ArgoLock — AI-Powered VAPT Platform Documentation
+# 🛡️ ArgoLock — VAPT and Native Intelligence Platform Documentation
 
-ArgoLock is a premium, state-of-the-art **Vulnerability Assessment and Penetration Testing (VAPT)** platform. It automates industry-standard security scanners, performs active validation probing, calculates risk metrics, and uses multi-agent AI pipelines to generate secure remediation advice and professional audit reports.
+ArgoLock is a **Vulnerability Assessment and Penetration Testing (VAPT)** platform. It automates security scanners, validates findings against supporting evidence, calculates explainable risk metrics, and is developing a local intelligence runtime. No production classifier artifact is currently configured.
 
 ---
 
@@ -11,7 +11,7 @@ In modern software engineering, development speed is scaling exponentially. Team
 ArgoLock was created to bridge this gap. Its core ideology is built on three pillars:
 
 1. **Continuous & Automated Proving**: Traditional SAST/DAST tools generate large volumes of speculative warnings (false positives) that overwhelm security teams. ArgoLock believes in **proof-by-exploitation**. If a vulnerability cannot be actively probed or validated with a working Proof of Concept (PoC), it is triaged or separated from high-confidence exploits.
-2. **AI-Orchestrated Expertise**: Security scanners are great at finding patterns, but terrible at understanding business context, chain-exploitation potential, and writing remediation code. ArgoLock integrates specialized AI agents to act as the parser, CVSS auditor, secure-code generator, and report compiler.
+2. **Evidence and Explainability**: Tool observations, deterministic validation, and versioned risk calculations remain explicit. Native classifier predictions are recorded in shadow mode and do not confirm findings or replace risk calculations.
 3. **Resilient Local Execution**: Security testing tools are notorious for friction in setup. ArgoLock is built with an **intelligent fallback architecture**. If a target binary (like Nmap or Naabu) is missing from the environment, the system automatically swaps it for a native Python socket/network implementation to ensure the pipeline never fails.
 
 ---
@@ -44,11 +44,11 @@ flowchart TD
     end
 
     %% External Scanners & Agents
-    subgraph SecurityEngines [Security Scanning & AI Agents]
+    subgraph SecurityEngines [Security Scanning & Local Analysis]
         F -->|Triggers| F1[Subfinder / Amass / Nmap / Naabu]
         G -->|Triggers| G1[Nuclei / Nikto / OWASP ZAP]
         H -->|Triggers| H1[SQLmap / DNS Audit / Shannon Secrets Agent]
-        H1 -->|Raw Data| AI_Pipeline[Multi-Agent AI Analysis Pipeline]
+        H1 -->|Raw Data| AI_Pipeline[Local Analysis and Evidence Validation]
     end
 
     %% Database updates
@@ -74,20 +74,19 @@ ArgoLock separates client-side presentation from backend security processing:
 ### 3.1 Backend File Structure (`/backend`)
 ```
 backend/
-├── agents/                      # AI Agent definitions and logic
+├── agents/                      # Agent adapters and deterministic fallback flows
 │   ├── __init__.py
-│   ├── base_agent.py            # Base wrapper for LLM interaction
+│   ├── base_agent.py            # Legacy agent contract with fail-closed fallback
 │   ├── vulnerability_agent.py   # Parser & OWASP-category mapper
 │   ├── risk_scoring_agent.py    # CVSS calculator
 │   ├── remediation_agent.py     # Secure code & fix advisor
 │   ├── report_agent.py          # Executive summary compiler
 │   └── shannon_agent.py         # Exposed secrets detection agent
-├── ai_providers/                # AI LLM Provider wrappers
+├── ai_providers/                # Fail-closed compatibility adapter only
 │   ├── __init__.py
 │   ├── base_provider.py
-│   ├── openai_provider.py       # OpenAI GPT models support
-│   ├── claude_provider.py       # Anthropic Claude models support
-│   └── ollama_provider.py       # Local Ollama models support
+│   └── offline_provider.py      # No-network fallback path
+├── native_intelligence/         # Local dataset, training and inference contracts
 ├── app/                         # FastAPI core application files
 │   ├── __init__.py
 │   ├── config.py                # Environment settings parser
@@ -112,7 +111,7 @@ backend/
 │       ├── crypto.py            # Argon2 password hashing helper
 │       ├── otp.py               # TOTP verification codes helper
 │       └── purge_db.py          # Database purger script
-├── prompts/                     # System instruction prompts for AI Agents
+├── prompts/                     # Legacy agent prompt templates
 ├── reports/                     # Report generation logic
 │   ├── pdf_generator.py         # WeasyPrint engine mapping
 │   └── templates/
@@ -138,7 +137,7 @@ backend/
 │   ├── celery_app.py            # Celery app initialization
 │   ├── recon_worker.py          # Runs active/passive reconnaissance
 │   ├── scanner_worker.py        # Runs vulnerability scanners
-│   └── exploit_worker.py        # Runs exploitation, secrets, & AI pipeline
+│   └── exploit_worker.py        # Runs gated exploitation and local analysis
 ├── requirements.txt             # Python backend dependencies
 └── start.sh                     # Launch script for Docker environments
 ```
@@ -201,38 +200,38 @@ To minimize deployment friction, ArgoLock implements a dual-mode execution strat
 
 ---
 
-## 🤖 5. The Multi-Agent AI Pipeline
+## 🤖 5. Local Analysis and Native Intelligence
 
-Once active tools finish executing, the raw logs and findings are passed to a highly structured, 4-stage AI Agent Pipeline that turns scanning data into developer-friendly security guides:
+Once tools finish, scanner output passes through deterministic normalization, risk fallback, evidence validation, and report generation. If a locally trained classifier artifact is explicitly configured, finding-text predictions are recorded separately in shadow mode. The prediction does not change findings or validation decisions.
 
 ```
 [Raw Tool Output / Scans JSON]
               │
               ▼
 ┌───────────────────────────┐
-│ Stage 1: Vuln Agent       │ ──► Parse & Map to OWASP Top 10 categories
+│ Stage 1: Vuln Agent       │ ──► Normalize scanner evidence
 └─────────────┬─────────────┘
               │
               ▼
 ┌───────────────────────────┐
-│ Stage 2: Risk Scoring     │ ──► Calculate CVSS v3.1 Metrics
+│ Stage 2: Risk Scoring     │ ──► Rule-based CVSS fallback
 └─────────────┬─────────────┘
               │
               ▼
 ┌───────────────────────────┐
-│ Stage 3: Remediation      │ ──► GenerateSecure Fix Steps & Code Snippets
+│ Stage 3: Remediation      │ ──► Guidance unavailable without a local task model
 └─────────────┬─────────────┘
               │
               ▼
 ┌───────────────────────────┐
-│ Stage 4: Report Compiler  │ ──► Write Executive Summaries & PDF layouts
+│ Stage 4: Report Compiler  │ ──► Deterministic summary & PDF layouts
 └───────────────────────────┘
 ```
 
-1.  **Vulnerability Agent**: Receives raw output from tools like Nuclei, Nikto, and SQLmap. It parses outputs, deduplicates identical findings across different tools, normalizes title names, and maps the issue to official **OWASP Top 10** categories.
-2.  **Risk Scoring Agent**: Evaluates the severity of findings. It computes the **CVSS v3.1** vector string (e.g., `CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H`) and generates the base score (0.0 - 10.0) based on actual impact.
-3.  **Remediation Agent**: The secure coding advisor. Instead of general tips, it writes tailored step-by-step remediation procedures and code snippets in the language used by the target application (Python, JavaScript, Java, PHP, Go).
-4.  **Report Agent**: Summarizes the entire penetration test. It writes an executive summary, calculates the overall Security Posture Grade (A to F), compiles metrics, and templates the technical chapters for report printing.
+1.  **Vulnerability Agent**: Normalizes raw scanner output and applies deterministic fallback classification. Native model output, when available, is recorded as a separate shadow prediction.
+2.  **Risk Scoring Agent**: Uses the existing rule-based CVSS fallback when model inference is unavailable. Deterministic VAPT and CRQ engines remain authoritative for their calculations.
+3.  **Remediation Agent**: Generated model guidance is unavailable until a suitable local task model is trained and evaluated. Existing findings are retained without invented root causes or code.
+4.  **Report Agent**: Builds the report and uses a deterministic executive-summary fallback. Report metadata identifies the native runtime and configured artifact state.
 
 ---
 
@@ -269,9 +268,10 @@ Copy [backend/.env.example](file:///d:/Argolock/Argolock/Argolock/backend/.env.e
 MONGODB_URL=mongodb://localhost:27017
 MONGODB_DB=vaultx
 REDIS_URL=redis://localhost:6379/0
-AI_PROVIDER=openai
-OPENAI_API_KEY=sk-proj-...
-OPENAI_MODEL=gpt-4o
+NATIVE_CLASSIFIER_SHADOW_ENABLED=true
+NATIVE_CLASSIFIER_ARTIFACT_PATH=
+NATIVE_CLASSIFIER_ARTIFACT_SHA256=
+NATIVE_CLASSIFIER_MODEL_VERSION=
 ```
 
 ### 7.2 Multi-Port Conflict Configuration

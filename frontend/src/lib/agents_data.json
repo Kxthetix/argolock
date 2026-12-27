@@ -964,11 +964,11 @@
       "category": "Reporting",
       "description": "Produces high-level risk narratives, posture indices, and trend summaries for C-suite.",
       "tools": [
-        "llm-narrative"
+        "deterministic-report-summary"
       ],
       "status": "planned",
       "capabilities": [
-        "executive_narrative"
+        "deterministic_executive_summary"
       ],
       "confidence_weight": 1.0
     },

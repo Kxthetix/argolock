@@ -65,7 +65,7 @@ export function Dashboard() {
       <div className="flex items-center justify-between mb-6" style={{ flexWrap: 'wrap', gap: 16 }}>
         <div>
           <h1 style={{ fontSize: 28, fontWeight: 800 }}>Security Dashboard</h1>
-          <p className="text-secondary mt-1">ArgoLock AI-powered vulnerability assessment overview</p>
+          <p className="text-secondary mt-1">Evidence-validated vulnerability assessment and cyber risk overview</p>
         </div>
         <Link to="/scans" className="btn btn-primary" style={{ flexShrink: 0, whiteSpace: 'nowrap' }}>
           <Plus size={16} />
@@ -258,7 +258,7 @@ function StatusBadge({ status }: { status: string }) {
     recon: { label: 'Recon', color: 'var(--accent-cyan)', icon: <Activity size={10} /> },
     scanning: { label: 'Scanning', color: 'var(--primary-light)', icon: <Activity size={10} /> },
     exploiting: { label: 'Exploiting', color: 'var(--sev-high)', icon: <Activity size={10} /> },
-    ai_analysis: { label: 'AI Analysis', color: '#a855f7', icon: <Activity size={10} /> },
+    ai_analysis: { label: 'Local Analysis', color: '#a855f7', icon: <Activity size={10} /> },
     reporting: { label: 'Reporting', color: 'var(--accent-green)', icon: <Activity size={10} /> },
     completed: { label: 'Completed', color: 'var(--accent-green)', icon: <CheckCircle size={10} /> },
     failed: { label: 'Failed', color: 'var(--sev-critical)', icon: <XCircle size={10} /> },

@@ -257,7 +257,7 @@ class FindingCandidate(BaseModel):
 class ToolCellManifest(BaseModel):
     """
     Versioned manifest declaring tool identity, boundary policies,
-    typed contracts, risk class, and paired AI role.
+    typed contracts, risk class, and paired analysis role.
     """
     tool_id: str
     tool_name: str
@@ -356,11 +356,12 @@ class StageExecutionRecord(BaseModel):
 
 
 class AIPairedProposal(BaseModel):
-    """Structured proposal produced by a tool's paired AI role."""
+    """Legacy response shape for deterministic next-stage recommendations."""
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     source_stage: SequentialStageKey
     ai_role: str
-    model_version: str = "gemini-3.8-flash"
+    model_version: Optional[str] = None
+    decision_source: str = "deterministic_stage_policy"
     evidence_references: List[str] = Field(default_factory=list)
     analysis_summary: str
     uncertainty_notes: Optional[str] = None

@@ -1,4 +1,4 @@
-"""AI worker — orchestrates all 4 AI agents after scanning completes."""
+"""Local analysis worker — validates findings and generates security reports."""
 from __future__ import annotations
 
 from datetime import datetime, timezone
@@ -8,6 +8,7 @@ from loguru import logger
 
 import os
 import sys
+from pathlib import Path
 
 # Ensure the backend directory is in sys.path
 backend_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -22,7 +23,7 @@ from workers.recon_worker import _get_db_sync, _update_scan_status, _log, _broad
 
 @celery_app.task(name="workers.ai_worker.run_ai_analysis", bind=True)
 def run_ai_analysis(self, scan_results_or_scan_id: Any, scan_id: str | None = None):
-    """Run all 4 AI agents on the collected scan data."""
+    """Run local analysis, evidence validation, and reporting on scan data."""
     if scan_id is None:
         scan_id = scan_results_or_scan_id
         scan_results = None
@@ -37,6 +38,10 @@ def run_ai_analysis(self, scan_results_or_scan_id: Any, scan_id: str | None = No
         from agents.remediation_agent import RemediationAgent
         from agents.report_agent import ReportAgent
         from ai_providers import get_provider
+        from app.config import settings
+        from agents.native_intelligence_agent import NativeIntelligenceAgent
+        from native_intelligence.runtime import LocalFindingClassifierRuntime
+        from workers.celery_app import run_async
         import asyncio
 
         scan_doc = db["scans"].find_one({"id": scan_id})
@@ -49,15 +54,42 @@ def run_ai_analysis(self, scan_results_or_scan_id: Any, scan_id: str | None = No
             return {"status": "cancelled", "scan_id": scan_id}
 
         orchestrator.record_stage_start(scan_id, "ai_analysis", "AI Risk Scoring & Remediation", 75, db=db)
-        _update_scan_status(db, scan_id, "ai_analysis", "AI Analysis", 75)
-        _log(scan_id, "info", "🤖 Starting AI agent pipeline...")
+        _update_scan_status(db, scan_id, "ai_analysis", "Local Analysis", 75)
+        _log(scan_id, "info", "Starting local analysis and evidence validation...")
 
         # Load raw findings
         raw_findings = list(db["raw_findings"].find({"scan_id": scan_id}, {"_id": 0}))
-        _log(scan_id, "info", f"Processing {len(raw_findings)} raw findings through AI agents")
+        _log(scan_id, "info", f"Processing {len(raw_findings)} raw findings through local analysis and validation")
+
+        if settings.native_classifier_shadow_enabled:
+            artifact_fields = (
+                settings.native_classifier_artifact_path,
+                settings.native_classifier_artifact_sha256,
+                settings.native_classifier_model_version,
+            )
+            if all(artifact_fields):
+                try:
+                    native_runtime = LocalFindingClassifierRuntime(
+                        artifact_path=Path(settings.native_classifier_artifact_path),
+                        artifact_sha256=settings.native_classifier_artifact_sha256,
+                        model_version=settings.native_classifier_model_version,
+                    )
+                    native_agent = NativeIntelligenceAgent(native_runtime)
+                    shadow_predictions = run_async(native_agent.classify_in_shadow(raw_findings, scan_id=scan_id))
+                    if shadow_predictions:
+                        db["native_intelligence_shadow"].insert_many(shadow_predictions)
+                    _log(
+                        scan_id,
+                        "info",
+                        f"Native classifier shadow pass recorded {len(shadow_predictions)} predictions; findings unchanged.",
+                        "native-intelligence",
+                    )
+                except Exception as native_err:
+                    _log(scan_id, "warning", f"Native classifier shadow pass unavailable: {native_err}", "native-intelligence")
+            else:
+                _log(scan_id, "info", "Native classifier shadow pass skipped: no complete trained artifact configuration is available.", "native-intelligence")
 
         provider = get_provider()
-        from workers.celery_app import run_async
 
         # ── Agent 1: Vulnerability Analyzer ──────────────────────────────────────
         _log(scan_id, "info", "Agent 1: Analyzing and deduplicating vulnerabilities...", "vuln-agent")
@@ -158,13 +190,13 @@ def run_ai_analysis(self, scan_results_or_scan_id: Any, scan_id: str | None = No
                 }}
             )
 
-        # Record AI analysis stage completion
+        # Record local analysis stage completion
         ai_outcome = StageOutcome.FINDINGS_FOUND if finding_dicts else StageOutcome.SCANNED_WITH_NO_FINDINGS
         orchestrator.record_stage_completion(
             scan_id=scan_id,
             stage_key="ai_analysis",
             outcome=ai_outcome,
-            summary=f"AI Analysis complete: {len(finding_dicts)} findings scored and remediated.",
+            summary=f"Local analysis complete: {len(finding_dicts)} evidence-validated findings.",
             findings_count=len(finding_dicts),
             tools_executed=["vuln-agent", "risk-agent", "remediation-agent"],
             db=db,
@@ -308,7 +340,7 @@ def run_ai_analysis(self, scan_results_or_scan_id: Any, scan_id: str | None = No
     except Exception as e:
         import os
         import sys
-        err_msg = f"AI Analysis failed: {e}. sys.path={sys.path}, cwd={os.getcwd()}"
+        err_msg = f"Local analysis failed: {e}. sys.path={sys.path}, cwd={os.getcwd()}"
         logger.exception(err_msg)
         if db is not None:
             try:
@@ -316,7 +348,7 @@ def run_ai_analysis(self, scan_results_or_scan_id: Any, scan_id: str | None = No
                     {"id": scan_id},
                     {"$set": {"status": "failed", "error": err_msg}},
                 )
-                _broadcast(scan_id, {"type": "progress", "phase": "AI Analysis", "percent": 0, "status": "failed"})
+                _broadcast(scan_id, {"type": "progress", "phase": "Local Analysis", "percent": 0, "status": "failed"})
             except Exception as db_err:
                 logger.error(f"Failed to update database status: {db_err}")
         raise

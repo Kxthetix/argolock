@@ -162,8 +162,9 @@ Keep it professional, concise, and action-oriented."""
         return "Informational"
 
     def _methodology_text(self) -> str:
-        return """This assessment was conducted using an automated AI-powered VAPT pipeline.
+        return """This assessment was conducted using ArgoLock's automated VAPT pipeline.
 Tools used: Nmap (port scanning), Subfinder (subdomain enumeration), WhatWeb (fingerprinting),
 Nuclei (template-based scanning), Nikto (web server analysis), OWASP ZAP (active scanning),
-and SQLmap (SQL injection detection in safe mode).
-All findings were analyzed, deduplicated, and enriched by AI agents using OWASP Top 10 2021 classification."""
+and SQLmap (SQL injection detection in safe mode). Findings are normalized with deterministic
+fallback logic and pass through the evidence validation pipeline. When a local classifier
+artifact is configured, its predictions are recorded in shadow mode and do not alter findings."""

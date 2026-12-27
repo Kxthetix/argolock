@@ -51,6 +51,23 @@ describe('API Resilience & Fallback Handling', () => {
     await expect(api.system.tools()).rejects.toThrow('Missing or invalid authentication token');
   });
 
+  it('sequential pipeline does not invent stages or findings when the backend is offline', async () => {
+    globalThis.fetch = vi.fn().mockImplementation(() => Promise.resolve({
+      ok: false,
+      status: 503,
+      statusText: 'Service Unavailable',
+      json: async () => ({ detail: 'Sequential pipeline backend unavailable' }),
+    } as Response));
+
+    await expect(api.sequentialPipeline.createRun({
+      scan_id: 'scan-offline',
+      target_seed: 'authorized.example',
+    })).rejects.toThrow('Sequential pipeline backend unavailable');
+
+    expect(globalThis.fetch).toHaveBeenCalledTimes(2);
+    expect(localStorage.getItem('argolock_seq_pipeline_scan-offline')).toBeNull();
+  });
+
   it('api.vapt.createAuthorization fails closed without localStorage fallbacks when backend fails', async () => {
     globalThis.fetch = vi.fn().mockImplementation(() => {
       return Promise.resolve({

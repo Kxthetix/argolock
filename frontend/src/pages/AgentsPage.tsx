@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, SystemAgent, SystemAgentsResponse } from '../lib/api';
-import { Cpu, Brain, CheckCircle, XCircle, Key, FileCode, Sliders, ShieldAlert } from 'lucide-react';
+import { Cpu, Brain, Key, FileCode, Sliders, ShieldAlert } from 'lucide-react';
 
 export function AgentsPage() {
   const [data, setData] = useState<SystemAgentsResponse | null>(null);
@@ -17,7 +17,7 @@ export function AgentsPage() {
         setData(res);
       } catch (err: any) {
         console.error('Failed to fetch agents:', err);
-        setError(err.message || 'Failed to fetch AI Agent configuration status.');
+        setError(err.message || 'Failed to fetch agent runtime status.');
       } finally {
         setLoading(false);
       }
@@ -77,10 +77,10 @@ export function AgentsPage() {
         <div>
           <h1 style={{ fontSize: 32, fontWeight: 900, display: 'flex', alignItems: 'center', gap: 12, letterSpacing: '-0.5px' }}>
             <Brain className="text-accent" style={{ width: 36, height: 36, filter: 'drop-shadow(0 0 10px rgba(0,212,255,0.3))' }} />
-            AI Agents
+            Agent Runtime
           </h1>
           <p className="text-secondary mt-2" style={{ fontSize: 15 }}>
-            Monitor and configure specialized LLM agents driving autonomous scans, risk analysis, and remediation generation.
+            Review deterministic agent capabilities and local classifier artifact readiness.
           </p>
         </div>
       </div>
@@ -88,7 +88,7 @@ export function AgentsPage() {
       {/* Split Page Layout */}
       <div style={{ display: 'flex', flexDirection: 'row', flexWrap: 'wrap', gap: 24 }}>
         
-        {/* Left Side Panel: Provider Configuration details */}
+        {/* Left Side Panel: Native runtime status */}
         <div style={{ flex: '1 1 320px', display: 'flex', flexDirection: 'column', gap: 24 }}>
           
           <div className="card" style={{
@@ -102,18 +102,18 @@ export function AgentsPage() {
               boxShadow: data?.provider_configured ? '0 0 10px var(--accent-green)' : '0 0 10px var(--sev-critical)'
             }} />
             
-            <h2 style={{ fontSize: 18, fontWeight: 800, marginBottom: 16 }}>Gateway Config</h2>
+            <h2 style={{ fontSize: 18, fontWeight: 800, marginBottom: 16 }}>Native Runtime</h2>
             
             <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
               <div>
-                <div style={{ fontSize: 11, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Active Provider</div>
+                <div style={{ fontSize: 11, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Runtime</div>
                 <div style={{ fontSize: 20, fontWeight: 800, color: 'var(--text-primary)', marginTop: 2 }}>
                   {activeProviderName}
                 </div>
               </div>
 
               <div>
-                <div style={{ fontSize: 11, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Target LLM Model</div>
+                <div style={{ fontSize: 11, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Classifier Artifact</div>
                 <div className="text-mono" style={{ fontSize: 13, color: 'var(--accent-cyan)', marginTop: 2, background: 'rgba(0,212,255,0.05)', padding: '4px 8px', borderRadius: 4, display: 'inline-block' }}>
                   {data?.active_model}
                 </div>
@@ -122,69 +122,49 @@ export function AgentsPage() {
               <div className="divider" style={{ margin: '8px 0' }} />
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)' }}>Connection Checklist</div>
-                
-                {/* OpenAI setup */}
+                <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)' }}>Capability Status</div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 13 }}>
-                  <span className="text-secondary">OpenAI API Connection</span>
-                  {data?.openai_configured ? (
-                    <span style={{ color: 'var(--accent-green)', display: 'flex', alignItems: 'center', gap: 6, fontWeight: 500 }}>
-                      <CheckCircle style={{ width: 14, height: 14 }} /> Connected
-                    </span>
-                  ) : (
-                    <span style={{ color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <XCircle style={{ width: 14, height: 14 }} /> Key Missing
-                    </span>
-                  )}
-                </div>
-
-                {/* Anthropic setup */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 13 }}>
-                  <span className="text-secondary">Anthropic API Connection</span>
-                  {data?.claude_configured ? (
-                    <span style={{ color: 'var(--accent-green)', display: 'flex', alignItems: 'center', gap: 6, fontWeight: 500 }}>
-                      <CheckCircle style={{ width: 14, height: 14 }} /> Connected
-                    </span>
-                  ) : (
-                    <span style={{ color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <XCircle style={{ width: 14, height: 14 }} /> Key Missing
-                    </span>
-                  )}
-                </div>
-
-                {/* Ollama Setup */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 13 }}>
-                  <span className="text-secondary">Ollama Engine (Local)</span>
-                  <span style={{ color: 'var(--accent-green)', display: 'flex', alignItems: 'center', gap: 6, fontWeight: 500 }}>
-                    <CheckCircle style={{ width: 14, height: 14 }} /> Available
+                  <span className="text-secondary">Native classifier</span>
+                  <span style={{ color: data?.native_classifier_ready ? 'var(--accent-green)' : 'var(--text-muted)' }}>
+                    {data?.native_classifier_ready ? 'Ready' : 'No trained artifact configured'}
                   </span>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 13 }}>
+                  <span className="text-secondary">Shadow comparison</span>
+                  <span style={{ color: 'var(--text-secondary)' }}>
+                    {data?.native_classifier_shadow_enabled ? 'Enabled when artifact is configured' : 'Disabled'}
+                  </span>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 13 }}>
+                  <span className="text-secondary">External model services</span>
+                  <span style={{ color: 'var(--text-muted)' }}>Not used</span>
                 </div>
               </div>
             </div>
           </div>
 
-          {/* Prompt Engine Status Card */}
+          {/* Deterministic policy status */}
           <div className="card" style={{ background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
             <h3 style={{ fontSize: 14, fontWeight: 700, marginBottom: 12, display: 'flex', alignItems: 'center', gap: 8 }}>
               <Sliders style={{ width: 16, height: 16, color: 'var(--primary-light)' }} />
-              Agent Hyperparameters
+              Decision Policy
             </h3>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10, fontSize: 12 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span className="text-muted">Orchestrator Mode</span>
-                <span style={{ color: 'var(--text-secondary)', fontWeight: 600 }}>Sequential Pipeline</span>
+                <span className="text-muted">Workflow</span>
+                <span style={{ color: 'var(--text-secondary)', fontWeight: 600 }}>Evidence gated</span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span className="text-muted">Agent Temperature</span>
-                <span style={{ color: 'var(--text-secondary)', fontWeight: 600 }}>0.3 (Strict Analysis)</span>
+                <span className="text-muted">Finding validation</span>
+                <span style={{ color: 'var(--text-secondary)', fontWeight: 600 }}>Deterministic checks</span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span className="text-muted">Max Response Tokens</span>
-                <span style={{ color: 'var(--text-secondary)', fontWeight: 600 }}>4,096 tokens</span>
+                <span className="text-muted">Classifier mode</span>
+                <span style={{ color: 'var(--text-secondary)', fontWeight: 600 }}>Optional shadow inference</span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span className="text-muted">System Context Isolation</span>
-                <span style={{ color: 'var(--accent-green)', fontWeight: 600 }}>Enabled</span>
+                <span className="text-muted">Predictions create findings</span>
+                <span style={{ color: 'var(--accent-green)', fontWeight: 600 }}>No</span>
               </div>
             </div>
           </div>
@@ -253,7 +233,7 @@ export function AgentsPage() {
 
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                     <Cpu style={{ width: 14, height: 14, color: 'var(--text-muted)' }} />
-                    <span>LLM Engine:</span>
+                    <span>Runtime:</span>
                     <span className="text-mono" style={{ color: 'var(--accent-cyan)' }}>{data.active_model}</span>
                   </div>
 

@@ -53,6 +53,21 @@ def test_manifest_inventory_coverage():
     assert httpx_m.raw_evidence_policy["sha256_hash"] is True
 
 
+def test_stage_recommendation_is_labeled_as_deterministic_policy():
+    manifest = tool_cell_registry.get_manifest("nmap")
+    assert manifest is not None
+    proposal = tool_cell_runner._generate_stage_proposal(
+        manifest=manifest,
+        stage_key=SequentialStageKey.NMAP,
+        normalized_records=[],
+        raw_ref="fixture-artifact-ref",
+    )
+
+    assert proposal.decision_source == "deterministic_stage_policy"
+    assert proposal.model_version is None
+    assert "0 normalized service observations" in proposal.analysis_summary
+
+
 # ─── 2. Scope & Exclusion Enforcement Across Stages ──────────────────────────
 
 def test_scope_exclusion_and_dns_resolution():

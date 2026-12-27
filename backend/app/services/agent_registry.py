@@ -483,8 +483,8 @@ class AgentRegistry:
             id="59", code="executive-summary", name="Executive Summary Agent",
             category="Reporting",
             description="Produces high-level risk narratives, posture indices, and trend summaries for C-suite.",
-            tools=["llm-narrative"],
-            capabilities=["executive_narrative"]
+            tools=["deterministic-report-summary"],
+            capabilities=["deterministic_executive_summary"]
         ),
         AgentDefinition(
             id="60", code="compliance-mapper", name="Compliance Mapper",

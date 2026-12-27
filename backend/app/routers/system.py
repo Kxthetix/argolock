@@ -13,57 +13,60 @@ router = APIRouter()
 
 @router.get("/agents")
 async def get_agents_status():
-    """Retrieve configuration and status details for all AI agents."""
-    openai_configured = bool(settings.openai_api_key)
-    claude_configured = bool(settings.anthropic_api_key)
-    ollama_configured = True  # Ollama doesn't require a strict API key in default settings
+    """Report native readiness; hosted provider settings never enable inference."""
+    from pathlib import Path
+    from native_intelligence.runtime import LocalFindingClassifierRuntime
 
-    active_provider = settings.ai_provider
-    provider_configured = False
-
-    if active_provider == "openai":
-        active_model = settings.openai_model
-        provider_configured = openai_configured
-    elif active_provider == "claude":
-        active_model = settings.anthropic_model
-        provider_configured = claude_configured
-    elif active_provider == "ollama":
-        active_model = settings.ollama_model
-        provider_configured = ollama_configured
-    else:
-        active_model = "unknown"
+    native_ready = False
+    native_model = "no trained local artifact"
+    if all((
+        settings.native_classifier_artifact_path,
+        settings.native_classifier_artifact_sha256,
+        settings.native_classifier_model_version,
+    )):
+        try:
+            runtime = LocalFindingClassifierRuntime(
+                artifact_path=Path(settings.native_classifier_artifact_path),
+                artifact_sha256=settings.native_classifier_artifact_sha256,
+                model_version=settings.native_classifier_model_version,
+            )
+            native_ready = runtime.describe().ready
+            native_model = settings.native_classifier_model_version
+        except Exception:
+            native_ready = False
+            native_model = "configured artifact unavailable"
 
     agents = [
         {
             "id": "vulnerability_agent",
             "name": "Vulnerability Agent",
             "role": "Parser & Classifier",
-            "description": "Analyzes raw output from scanners (Nuclei, Nmap, Nikto, etc.) and maps them to standard vulnerability titles, CVE references, and OWASP categories.",
-            "status": "active" if provider_configured else "inactive",
+            "description": "Normalizes scanner observations deterministically; an available native classifier runs in shadow mode and does not change findings.",
+            "status": "active",
             "prompt_file": "vulnerability_analysis.txt"
         },
         {
             "id": "remediation_agent",
             "name": "Remediation Agent",
             "role": "Fix Advisor",
-            "description": "Formulates customized, step-by-step remediation plans and writes secure coding examples (Python, JS, Java, etc.) to resolve vulnerabilities.",
-            "status": "active" if provider_configured else "inactive",
+            "description": "Generated remediation guidance is unavailable until a suitable local task model is trained and evaluated.",
+            "status": "inactive",
             "prompt_file": "remediation_advice.txt"
         },
         {
             "id": "risk_scoring_agent",
             "name": "Risk Scoring Agent",
             "role": "CVSS Calculator",
-            "description": "Evaluates the exploitability and impact of vulnerabilities to assign accurate CVSS scores and threat severity levels.",
-            "status": "active" if provider_configured else "inactive",
+            "description": "Uses the existing deterministic CVSS fallback; learned risk prioritization is not yet integrated.",
+            "status": "active",
             "prompt_file": "risk_scoring.txt"
         },
         {
             "id": "report_agent",
             "name": "Report Agent",
             "role": "Executive Summarizer",
-            "description": "Generates executive summaries, compiles raw technical details into structured chapters, and calculates overall security postures.",
-            "status": "active" if provider_configured else "inactive",
+            "description": "Builds structured reports with deterministic summary fallback; native report generation is not yet available.",
+            "status": "active",
             "prompt_file": "report_generation.txt"
         },
         {
@@ -78,19 +81,21 @@ async def get_agents_status():
             "id": "exploit_agent",
             "name": "Exploit Agent",
             "role": "Exploit Stage Vulnerability Auditor & Verifier",
-            "description": "Performs active, non-destructive safety checks on candidate web application vulnerabilities to confirm true exploitability and generate reproduction steps.",
-            "status": "active" if provider_configured else "inactive",
+            "description": "Runs authorized safe probes and confirms only candidates supported by matching probe evidence.",
+            "status": "active",
             "prompt_file": "exploit_verification.txt"
         }
     ]
 
     return {
-        "active_provider": active_provider,
-        "active_model": active_model,
-        "provider_configured": provider_configured,
-        "openai_configured": openai_configured,
-        "claude_configured": claude_configured,
-        "ollama_configured": ollama_configured,
+        "active_provider": "native",
+        "active_model": native_model,
+        "provider_configured": native_ready,
+        "openai_configured": False,
+        "claude_configured": False,
+        "ollama_configured": False,
+        "native_classifier_ready": native_ready,
+        "native_classifier_shadow_enabled": settings.native_classifier_shadow_enabled,
         "agents": agents
     }
 

@@ -130,20 +130,20 @@ def test_non_action_reflector():
     assert "Conversational chatter, apologies, and explanations outside structured JSON are forbidden" in reflection
 
 
-def test_token_and_cost_budgeting():
-    """Verify mission token and monetary budgets are tracked and enforced."""
+def test_token_budgeting_does_not_estimate_provider_costs():
+    """Verify token budgets are enforced without fictitious provider pricing."""
     guardrails = AgentGuardrails(default_max_tokens=10_000, default_max_cost_usd=0.50)
     mission_id = "mission-budget-01"
 
     # 1. Normal usage
-    usage = guardrails.record_usage(mission_id, prompt_tokens=2000, completion_tokens=1000, model_name="gpt-4o")
+    usage = guardrails.record_usage(mission_id, prompt_tokens=2000, completion_tokens=1000, model_name="local-test-runtime")
     assert usage.total_tokens == 3000
-    assert usage.estimated_cost_usd > 0
+    assert usage.estimated_cost_usd == 0
     ok, _ = guardrails.check_budget(mission_id, max_tokens=10_000, max_cost_usd=0.50)
     assert ok is True
 
     # 2. Exceed token budget
-    guardrails.record_usage(mission_id, prompt_tokens=6000, completion_tokens=3000, model_name="gpt-4o")
+    guardrails.record_usage(mission_id, prompt_tokens=6000, completion_tokens=3000, model_name="local-test-runtime")
     with pytest.raises(BudgetExceededException) as exc:
         guardrails.check_budget(mission_id, max_tokens=10_000, max_cost_usd=0.50)
     assert "exceeded token budget" in str(exc.value)
@@ -312,7 +312,7 @@ def test_gate_eval_thresholds_met():
     """Gate 1: Evaluation harness benchmarks meet required precision, recall, and hallucination thresholds."""
     harness = SecurityAgentEvalHarness()
     report = harness.run_benchmark(
-        model_version="gpt-4o-2024-11-20",
+        model_version="native-test-fixture-v1",
         prompt_version="argolock-v1.7-prompts-v2",
         policy_version="deterministic-policy-engine-v1.0",
     )
@@ -321,7 +321,7 @@ def test_gate_eval_thresholds_met():
     provenance = report.provenance
 
     # Provenance metadata
-    assert provenance.model_version == "gpt-4o-2024-11-20"
+    assert provenance.model_version == "native-test-fixture-v1"
     assert provenance.prompt_version == "argolock-v1.7-prompts-v2"
     assert provenance.policy_version == "deterministic-policy-engine-v1.0"
     assert provenance.eval_id is not None

@@ -189,8 +189,8 @@ class ToolCellRunner:
                 raw_ref=raw_artifact.artifact_id,
             )
 
-            # 4. Generate Paired AI Role structured proposal
-            ai_proposal = self._generate_paired_ai_proposal(
+            # 4. Generate a deterministic stage recommendation.
+            ai_proposal = self._generate_stage_proposal(
                 manifest=manifest,
                 stage_key=stage_key,
                 normalized_records=normalized,
@@ -748,9 +748,9 @@ class ToolCellRunner:
 
         return normalized, quarantined
 
-    # ─── Paired AI Role Structured Proposal ──────────────────────────────────
+    # ─── Deterministic Stage Recommendation ──────────────────────────────────
 
-    def _generate_paired_ai_proposal(
+    def _generate_stage_proposal(
         self,
         manifest: ToolCellManifest,
         stage_key: SequentialStageKey,
@@ -758,8 +758,8 @@ class ToolCellRunner:
         raw_ref: str,
     ) -> AIPairedProposal:
         """
-        Generate structured, bounded proposal from the tool's paired AI role.
-        AI interprets normalized records and proposes next stage without granting authorization.
+        Generate a bounded next-stage recommendation from normalized record counts.
+        This deterministic policy result is not model inference or authorization.
         """
         tool_id = manifest.tool_id
         count = len(normalized_records)
@@ -771,12 +771,12 @@ class ToolCellRunner:
         requires_approval = False
 
         if stage_key == SequentialStageKey.SUBFINDER:
-            summary = f"Subfinder discovered {count} subdomain candidates. OSINT analysis indicates potential service endpoints."
+            summary = f"Subfinder produced {count} normalized subdomain candidate(s). Candidates remain subject to deterministic scope resolution."
             next_stage = SequentialStageKey.AMASS
             proposed_profile = "passive"
 
         elif stage_key == SequentialStageKey.AMASS:
-            summary = f"Amass enriched passive topology with {count} records. Ready for deterministic scope resolution."
+            summary = f"Amass produced {count} normalized passive-enrichment record(s). Records remain subject to deterministic scope resolution."
             next_stage = SequentialStageKey.SCOPE_GATE
 
         elif stage_key == SequentialStageKey.NAABU:
@@ -785,16 +785,16 @@ class ToolCellRunner:
             proposed_profile = "service_light"
 
         elif stage_key == SequentialStageKey.NMAP:
-            summary = f"Nmap fingerprinted services on {count} endpoints. Web protocols detected, recommending HTTP probing."
+            summary = f"Nmap produced {count} normalized service observations. The next HTTP probing stage applies only to eligible web endpoints."
             next_stage = SequentialStageKey.HTTPX_PROBE
             proposed_profile = "standard_probe"
 
         elif stage_key == SequentialStageKey.HTTPX_PROBE:
-            summary = f"HTTP probing identified live web applications. Recommending technology fingerprinting and curated templates."
+            summary = f"HTTP probing produced {count} normalized endpoint record(s). Technology fingerprinting follows for eligible live endpoints."
             next_stage = SequentialStageKey.WHATWEB
 
         elif stage_key == SequentialStageKey.WHATWEB:
-            summary = f"WhatWeb technology fingerprints collected. Recommending curated Nuclei template scan."
+            summary = f"WhatWeb produced {count} normalized technology observation(s). Curated template checks follow within the approved scope."
             next_stage = SequentialStageKey.NUCLEI
             proposed_profile = "curated_web"
 
@@ -804,7 +804,7 @@ class ToolCellRunner:
             proposed_profile = "crawl_and_passive_rules"
 
         elif stage_key == SequentialStageKey.ZAP_PASSIVE:
-            summary = f"ZAP crawl identified application routes and parameter inputs. Parameter candidates detected for XSS review."
+            summary = f"ZAP passive review produced {count} normalized observation(s). Parameter checks run only for eligible in-scope routes."
             next_stage = SequentialStageKey.DALFOX
             proposed_profile = "candidate_parameter_xss"
             requires_approval = True
@@ -825,7 +825,8 @@ class ToolCellRunner:
         return AIPairedProposal(
             source_stage=stage_key,
             ai_role=manifest.paired_ai_role,
-            model_version="gemini-3.8-flash",
+            model_version=None,
+            decision_source="deterministic_stage_policy",
             evidence_references=[raw_ref],
             analysis_summary=summary,
             uncertainty_notes=uncertainty,

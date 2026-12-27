@@ -11,7 +11,7 @@ const PHASES = [
   { key: 'recon', label: 'Recon' },
   { key: 'scanning', label: 'Scanning' },
   { key: 'exploiting', label: 'Exploit' },
-  { key: 'ai_analysis', label: 'AI Analysis' },
+  { key: 'ai_analysis', label: 'Local Analysis' },
   { key: 'reporting', label: 'Report' },
   { key: 'completed', label: 'Complete' },
 ];
@@ -127,7 +127,7 @@ function getStatusLabel(status: string) {
     recon: 'Reconnaissance',
     scanning: 'Vulnerability Scanning',
     exploiting: 'Exploitation',
-    ai_analysis: 'AI Analysis',
+    ai_analysis: 'Local Analysis',
     reporting: 'Report Generation',
     completed: 'Complete',
     failed: 'Failed',

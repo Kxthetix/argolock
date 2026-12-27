@@ -77,7 +77,7 @@ export function Sidebar() {
           />
           <span className="logo-text" style={{ fontSize: '20px', fontWeight: 900, letterSpacing: '-0.5px' }}>ArgoLock</span>
         </div>
-        <div className="logo-tagline" style={{ marginTop: '2px' }}>AI-Powered VAPT Platform</div>
+        <div className="logo-tagline" style={{ marginTop: '2px' }}>Evidence-Driven VAPT Platform</div>
       </div>
 
       <nav className="sidebar-nav">
@@ -95,7 +95,7 @@ export function Sidebar() {
           </NavLink>
         ))}
 
-        <div className="nav-section-label" style={{ marginTop: 16 }}>AI Risk Analyzer</div>
+        <div className="nav-section-label" style={{ marginTop: 16 }}>Risk Analyzer</div>
         {riskNavItems.map(({ to, label, icon: Icon }) => (
           <NavLink
             key={to}
@@ -113,8 +113,7 @@ export function Sidebar() {
           className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
         >
           <Cpu className="nav-icon" />
-          <span>AI Agents</span>
-          <span className="badge badge-blue" style={{ marginLeft: 'auto', fontSize: 9 }}>4 Active</span>
+          <span>Agent Runtime</span>
         </NavLink>
         <NavLink
           to="/tool-status"

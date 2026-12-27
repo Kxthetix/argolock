@@ -17,14 +17,12 @@ Navigate to http://localhost:3000
 
 ### Step 3: Monitor Progress
 You'll be redirected to the scan detail page showing:
-- **Pipeline**: Queued → Recon → Scanning → AI Analysis → Report
+- **Pipeline**: Queued → Recon → Scanning → Local analysis and evidence validation → Report
 - **Live Logs**: Real-time tool output via WebSocket
 - **Tool Status**: Each tool's execution state
 
 ### Step 4: Review Findings
-Once scanning completes, switch to the **Findings** tab to see:
-- All vulnerabilities sorted by CVSS score
-- Click any row to expand: PoC, root cause, remediation steps
+Once scanning completes, switch to the **Findings** tab to review findings that passed the evidence validation pipeline. Open a row to inspect its recorded evidence and any available remediation details.
 
 ### Step 5: Download Report
 - Click **"Download PDF"** for the professional security report
@@ -39,31 +37,29 @@ Once scanning completes, switch to the **Findings** tab to see:
 | Reconnaissance | 2-10 min | Nmap, Subfinder, WhatWeb |
 | Vulnerability Scanning | 5-30 min | Nuclei, Nikto, OWASP ZAP |
 | Exploitation (if enabled) | 5-15 min | SQLmap (safe mode) |
-| AI Analysis | 1-5 min | GPT-4o / Claude / Ollama |
+| Local analysis | 1-5 min | Deterministic fallbacks; optional native classifier shadow pass |
 | Report Generation | <1 min | WeasyPrint PDF |
 
 ---
 
-## AI Agent Pipeline
+## Local Analysis and Native Classifier
 
 ### Agent 1: Vulnerability Analyzer
-- Receives raw findings from all tools
-- Deduplicates overlapping results
-- Maps each finding to OWASP Top 10 2021
-- Normalizes severity levels
+- Normalizes scanner output with deterministic fallback logic
+- Keeps scanner evidence as the source for candidate findings
+- Records native classifier predictions separately when a trained artifact is configured
 
 ### Agent 2: Risk Scoring
 - Calculates CVSS 3.1 base scores
-- Rule-based presets + AI refinement
-- Prioritizes findings by exploitability
+- Uses rule-based CVSS fallback scoring
+- Keeps quantitative CRQ calculations in the deterministic risk engine
 
 ### Agent 3: Root Cause & Remediation
-- Explains WHY each vulnerability exists
-- Provides step-by-step fix instructions
-- Generates secure code examples
+- Generated remediation is unavailable until a local task model is trained and evaluated
+- Findings remain without invented root cause or code examples
 
 ### Agent 4: Report Generator
-- Writes executive summary
+- Uses a deterministic executive-summary fallback
 - Calculates overall risk score (0-100)
 - Produces HackerOne-format PDF report
 

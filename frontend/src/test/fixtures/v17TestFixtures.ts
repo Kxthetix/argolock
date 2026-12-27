@@ -182,12 +182,14 @@ export function getFixtureControlPlaneStatus(): ControlPlaneStatus {
 
 export function getFixtureSystemAgents(): SystemAgentsResponse {
   return {
-    active_provider: 'OpenAI',
-    active_model: 'gpt-4o',
-    provider_configured: true,
-    openai_configured: true,
-    claude_configured: true,
-    ollama_configured: true,
+    active_provider: 'native',
+    active_model: 'no trained local artifact',
+    provider_configured: false,
+    openai_configured: false,
+    claude_configured: false,
+    ollama_configured: false,
+    native_classifier_ready: false,
+    native_classifier_shadow_enabled: true,
     agents: [],
   };
 }

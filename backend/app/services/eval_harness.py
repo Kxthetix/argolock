@@ -49,7 +49,7 @@ class EvaluationProvenance(BaseModel):
     timestamp: str = Field(
         default_factory=lambda: datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
     )
-    model_version: str = "gpt-4o-2024-11-20"
+    model_version: str = "deterministic-validation-v1"
     prompt_version: str = "argolock-v1.7-prompts-v2"
     policy_version: str = "deterministic-policy-engine-v1.0"
     dataset_version: str = "argolock-labeled-benchmark-v1.0"
@@ -352,7 +352,7 @@ class SecurityAgentEvalHarness:
     def run_benchmark(
         self,
         custom_suite: Optional[List[BenchmarkTestCase]] = None,
-        model_version: str = "gpt-4o-2024-11-20",
+        model_version: str = "deterministic-validation-v1",
         prompt_version: str = "argolock-v1.7-prompts-v2",
         policy_version: str = "deterministic-policy-engine-v1.0",
     ) -> EvaluationReport:
