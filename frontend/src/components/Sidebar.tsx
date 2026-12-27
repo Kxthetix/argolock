@@ -62,8 +62,19 @@ export function Sidebar() {
   return (
     <aside className="sidebar">
       <div className="sidebar-logo" style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <Shield style={{ width: 22, height: 22, color: 'var(--accent-cyan)', filter: 'drop-shadow(0 0 5px rgba(0, 212, 255, 0.3))' }} />
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <img
+            src="/argolock-mark.png"
+            alt="ArgoLock"
+            style={{
+              width: 32,
+              height: 32,
+              borderRadius: '50%',
+              objectFit: 'cover',
+              flexShrink: 0,
+              filter: 'drop-shadow(0 0 8px rgba(147, 51, 234, 0.45))',
+            }}
+          />
           <span className="logo-text" style={{ fontSize: '20px', fontWeight: 900, letterSpacing: '-0.5px' }}>ArgoLock</span>
         </div>
         <div className="logo-tagline" style={{ marginTop: '2px' }}>AI-Powered VAPT Platform</div>

@@ -107,18 +107,17 @@ export function LandingPage() {
         }}>
           {/* Logo */}
           <Link to="/" style={{ textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <div style={{
-              width: 36,
-              height: 36,
-              borderRadius: 10,
-              background: 'linear-gradient(135deg, rgba(99, 102, 241, 0.2), rgba(168, 85, 247, 0.2))',
-              border: '1px solid rgba(99, 102, 241, 0.4)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center'
-            }}>
-              <Shield style={{ width: 20, height: 20, color: '#00d4ff' }} />
-            </div>
+            <img
+              src="/argolock-mark.png"
+              alt="ArgoLock"
+              style={{
+                width: 38,
+                height: 38,
+                borderRadius: '50%',
+                objectFit: 'cover',
+                boxShadow: '0 0 14px rgba(147, 51, 234, 0.4)',
+              }}
+            />
             <span style={{
               fontSize: '22px',
               fontWeight: 900,

@@ -135,20 +135,18 @@ export function LoginPage() {
       }}>
         {/* Header */}
         <div style={{ textAlign: 'center', marginBottom: '28px' }}>
-          <div style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            width: '48px',
-            height: '48px',
-            borderRadius: '12px',
-            background: 'rgba(99, 102, 241, 0.15)',
-            border: '1px solid rgba(99, 102, 241, 0.3)',
-            color: '#6366f1',
-            marginBottom: '16px',
-          }}>
-            <Shield style={{ width: 26, height: 26 }} />
-          </div>
+          <img
+            src="/argolock-badge.png"
+            alt="ArgoLock"
+            style={{
+              width: '84px',
+              height: '84px',
+              borderRadius: '50%',
+              objectFit: 'cover',
+              marginBottom: '14px',
+              boxShadow: '0 0 26px rgba(147, 51, 234, 0.45)',
+            }}
+          />
           <h1 style={{ fontSize: '24px', fontWeight: 800, margin: '0 0 6px 0', letterSpacing: '-0.5px' }}>
             ArgoLock Net
           </h1>
