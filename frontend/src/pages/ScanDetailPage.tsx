@@ -1,13 +1,13 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { api, Scan, Finding, parseUtcDate, SequentialPipelineRun } from '../lib/api';
+import { api, Scan, Finding, parseUtcDate, SequentialPipelineRun, NativeIntelligenceResponse } from '../lib/api';
 import { ScanProgress } from '../components/ScanProgress';
 import { FindingsTable } from '../components/FindingsTable';
 import { LogStream, LogEntry } from '../components/LogStream';
 import { ScanWebSocket } from '../lib/websocket';
 import { SeverityBadge } from '../components/SeverityBadge';
 import { SequentialPipelineCanvas } from '../components/SequentialPipelineCanvas';
-import { ArrowLeft, Download, Terminal, Shield, Clock, Layers, Play, BarChart3, DollarSign, GitBranch, TrendingUp, ClipboardCheck } from 'lucide-react';
+import { ArrowLeft, Download, Terminal, Shield, Clock, Layers, Play, BarChart3, DollarSign, GitBranch, TrendingUp, ClipboardCheck, Brain } from 'lucide-react';
 import { format, formatDistanceToNow } from 'date-fns';
 
 const renderParsedData = (tool: string, parsedData: any) => {
@@ -172,7 +172,7 @@ export function ScanDetailPage() {
   const [logs, setLogs] = useState<LogEntry[]>([]);
   const [report, setReport] = useState<any>(null);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<'pipeline' | 'progress' | 'findings' | 'risk_analyzer' | 'logs'>('pipeline');
+  const [activeTab, setActiveTab] = useState<'pipeline' | 'progress' | 'findings' | 'native_ai' | 'risk_analyzer' | 'logs'>('pipeline');
   const [severityFilter, setSeverityFilter] = useState<string>('');
   const [expandedTool, setExpandedTool] = useState<string | null>(null);
   const [pipelineRun, setPipelineRun] = useState<SequentialPipelineRun | null>(null);
@@ -182,6 +182,8 @@ export function ScanDetailPage() {
   const [riskOpt, setRiskOpt] = useState<any>(null);
   const [riskLoading, setRiskLoading] = useState(false);
   const [riskError, setRiskError] = useState<string | null>(null);
+  const [nativeIntelligence, setNativeIntelligence] = useState<NativeIntelligenceResponse | null>(null);
+  const [nativeIntelligenceError, setNativeIntelligenceError] = useState(false);
 
   const loadScan = useCallback(async () => {
     if (!id) return;
@@ -201,6 +203,13 @@ export function ScanDetailPage() {
       }
 
       if (s.status === 'completed') {
+        try {
+          setNativeIntelligence(await api.scans.nativeIntelligence(id));
+          setNativeIntelligenceError(false);
+        } catch (_) {
+          setNativeIntelligence(null);
+          setNativeIntelligenceError(true);
+        }
         try {
           const r = await api.reports.get(id);
           setReport(r);
@@ -482,7 +491,7 @@ export function ScanDetailPage() {
 
       {/* Tabs */}
       <div style={{ display: 'flex', gap: 4, marginBottom: 20, flexWrap: 'wrap' }}>
-        {(['pipeline', 'progress', 'findings', 'risk_analyzer', 'logs'] as const).map(tab => (
+        {(['pipeline', 'progress', 'findings', 'native_ai', 'risk_analyzer', 'logs'] as const).map(tab => (
           <button
             key={tab}
             onClick={() => setActiveTab(tab)}
@@ -497,8 +506,9 @@ export function ScanDetailPage() {
             {tab === 'pipeline' && <Layers size={14} />}
             {tab === 'findings' && <Shield size={14} />}
             {tab === 'risk_analyzer' && <BarChart3 size={14} />}
+            {tab === 'native_ai' && <Brain size={14} />}
             {tab === 'logs' && <Terminal size={14} />}
-            {tab === 'pipeline' ? 'Sequential Pipeline (14 Stages)' : tab === 'risk_analyzer' ? 'AI-Risk Analysis' : tab}
+            {tab === 'pipeline' ? 'Sequential Pipeline (14 Stages)' : tab === 'risk_analyzer' ? 'AI-Risk Analysis' : tab === 'native_ai' ? 'Native AI' : tab}
             {tab === 'findings' && scan.finding_count > 0 && (
               <span className="badge badge-critical" style={{ marginLeft: 4 }}>{scan.finding_count}</span>
             )}
@@ -627,6 +637,57 @@ export function ScanDetailPage() {
           )}
 
           <FindingsTable findings={findings} />
+        </div>
+      )}
+
+      {activeTab === 'native_ai' && (
+        <div className="card animate-fadeIn" style={{ padding: 20 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
+            <Brain size={20} color="var(--primary-light)" />
+            <h3 style={{ margin: 0, fontSize: 16 }}>Native CWE classifier</h3>
+          </div>
+          <p style={{ color: 'var(--text-secondary)', fontSize: 12, lineHeight: 1.6, margin: '0 0 16px' }}>
+            Shadow predictions are model output for review. They do not confirm vulnerabilities or change severity, remediation, or risk scores. Confidence is uncalibrated.
+          </p>
+          {scan.status !== 'completed' ? (
+            <div style={{ color: 'var(--text-muted)', fontSize: 13 }}>Predictions are available after scan analysis completes.</div>
+          ) : nativeIntelligenceError ? (
+            <div style={{ color: 'var(--text-muted)', fontSize: 13 }}>Native model predictions are unavailable for this scan.</div>
+          ) : !nativeIntelligence || nativeIntelligence.total === 0 ? (
+            <div style={{ color: 'var(--text-muted)', fontSize: 13 }}>No model predictions were recorded for this scan.</div>
+          ) : (
+            <>
+              <div style={{ color: 'var(--text-secondary)', fontSize: 12, marginBottom: 12 }}>
+                {nativeIntelligence.total} predictions · {nativeIntelligence.predictions[0]?.model_version || 'model version unavailable'}
+              </div>
+              <div style={{ overflowX: 'auto' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
+                  <thead>
+                    <tr style={{ color: 'var(--text-muted)', textAlign: 'left' }}>
+                      <th style={{ padding: '8px 10px' }}>Source tool</th>
+                      <th style={{ padding: '8px 10px' }}>Predicted CWE</th>
+                      <th style={{ padding: '8px 10px' }}>Score</th>
+                      <th style={{ padding: '8px 10px' }}>Tool CWE comparison</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {nativeIntelligence.predictions.map((prediction, index) => (
+                      <tr key={`${prediction.source_record_id || 'source'}-${index}`} style={{ borderTop: '1px solid var(--border)' }}>
+                        <td style={{ padding: '9px 10px', color: 'var(--text-secondary)' }}>{prediction.source_tool || 'unknown'}</td>
+                        <td style={{ padding: '9px 10px', color: 'var(--text-primary)', fontWeight: 600 }}>{prediction.predicted_label || 'Abstained'}</td>
+                        <td style={{ padding: '9px 10px', color: 'var(--text-secondary)' }}>{prediction.confidence == null ? '—' : `${(prediction.confidence * 100).toFixed(1)}% (uncalibrated)`}</td>
+                        <td style={{ padding: '9px 10px', color: 'var(--text-secondary)' }}>
+                          {prediction.tool_cwe_label
+                            ? `${prediction.tool_cwe_label} · ${prediction.agrees_with_tool_cwe === null ? 'not comparable' : prediction.agrees_with_tool_cwe ? 'agrees' : 'differs'}`
+                            : 'No tool CWE label'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
         </div>
       )}
 

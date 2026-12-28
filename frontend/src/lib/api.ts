@@ -143,6 +143,28 @@ export interface SystemAgentsResponse {
   agents: SystemAgent[];
 }
 
+export interface NativeIntelligencePrediction {
+  source_record_id: string | null;
+  source_tool: string;
+  predicted_label: string | null;
+  confidence: number | null;
+  confidence_calibrated: boolean;
+  tool_cwe_label: string | null;
+  agrees_with_tool_cwe: boolean | null;
+  model_id: string;
+  model_version: string;
+  status: string;
+}
+
+export interface NativeIntelligenceResponse {
+  mode: 'shadow';
+  predictions_are_findings: false;
+  predictions: NativeIntelligencePrediction[];
+  total: number;
+  skip: number;
+  limit: number;
+}
+
 export interface SystemTool {
   id: string;
   name: string;
@@ -552,6 +574,8 @@ export const api = {
       request<{ findings: Finding[]; total: number }>(
         `/scans/${id}/findings${severity ? `?severity=${severity}` : ''}`
       ),
+    nativeIntelligence: (id: string) =>
+      request<NativeIntelligenceResponse>(`/scans/${id}/native-intelligence?limit=500`),
     cancel: (id: string) =>
       request<{ message: string; scan_id?: string; status?: string }>(`/scans/${id}/cancel`, { method: 'POST' }),
   },
