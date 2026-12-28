@@ -10,11 +10,12 @@ from app.database import get_db
 from app.config import settings
 from app.services.rate_limiter import rate_limiter
 from app.models.scan import (
-    CreateScanRequest, ScanDocument, ScanStatus, ScanPhase
+    CreateScanRequest, ScopeDraftRequest, ScanDocument, ScanStatus, ScanPhase
 )
 from app.routers.auth import get_current_user, require_role
 from app.services.scope_validator import validate_scope, normalize_target, SAFE_TEST_TARGETS
 from app.services.target_authorization_service import target_auth_service
+from agents.toolset_agents import ScopeWritingAgent, build_scan_agent_plan
 from workers.celery_app import run_full_pipeline
 
 router = APIRouter()
@@ -37,6 +38,16 @@ def _serialize(doc: dict) -> dict:
                 if isinstance(item, dict):
                     _serialize(item)
     return doc
+
+
+@router.post("/scope-draft")
+async def draft_scan_scope(
+    request: ScopeDraftRequest,
+    current_user: Dict[str, Any] = Depends(require_role("analyst", "admin")),
+):
+    """Prepare a narrow scope draft; this endpoint never authorizes or starts a scan."""
+    del current_user
+    return ScopeWritingAgent().draft(request.target, request.excluded_paths)
 
 
 @router.post("", status_code=201)
@@ -90,12 +101,19 @@ async def create_scan(
 
     # ── Create scan document ──────────────────────────────────────────────────
     tenant_id = current_user.get("tenant_id", "tenant_default")
+    agent_plan = build_scan_agent_plan(
+        target=target,
+        excluded_paths=request.scope.excluded_paths,
+        safe_mode=request.config.safe_mode,
+        enable_exploitation=request.config.enable_exploitation,
+    )
     scan = ScanDocument(
         name=request.name or f"Scan of {request.scope.target}",
         scope=request.scope,
         config=request.config,
         status=ScanStatus.QUEUED,
         tenant_id=tenant_id,
+        agent_plan=agent_plan,
     )
 
     doc_data = _serialize(scan.model_dump())

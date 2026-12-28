@@ -84,6 +84,54 @@ async def get_agents_status():
             "description": "Runs authorized safe probes and confirms only candidates supported by matching probe evidence.",
             "status": "active",
             "prompt_file": "exploit_verification.txt"
+        },
+        {
+            "id": "passive_discovery_agent",
+            "name": "Passive Discovery Agent",
+            "role": "Passive Asset Discovery Planner",
+            "description": "Plans passive Subfinder and Amass discovery; discovered assets do not expand scan scope automatically.",
+            "status": "active",
+            "prompt_file": ""
+        },
+        {
+            "id": "network_mapping_agent",
+            "name": "Network Mapping Agent",
+            "role": "Bounded Network Scan Planner",
+            "description": "Applies bounded Naabu and Nmap profiles to the declared target and keeps runtime rate and timeout limits.",
+            "status": "active",
+            "prompt_file": ""
+        },
+        {
+            "id": "web_mapping_agent",
+            "name": "Web Mapping Agent",
+            "role": "Web Surface Scan Planner",
+            "description": "Plans low-impact HTTP probing, technology fingerprinting, and passive crawling within authorized origins.",
+            "status": "active",
+            "prompt_file": ""
+        },
+        {
+            "id": "vulnerability_scanning_agent",
+            "name": "Vulnerability Scanning Agent",
+            "role": "Curated Vulnerability Scan Planner",
+            "description": "Plans curated, non-destructive checks and leaves candidate validation to evidence-based deterministic controls.",
+            "status": "active",
+            "prompt_file": ""
+        },
+        {
+            "id": "controlled_exploitation_agent",
+            "name": "Controlled Exploitation Agent",
+            "role": "Gated Exploitation Planner",
+            "description": "Requires explicit exploitation opt-in and the existing per-stage operator approval and safety gates.",
+            "status": "active",
+            "prompt_file": ""
+        },
+        {
+            "id": "scope_writing_agent",
+            "name": "Scope Writing Agent",
+            "role": "Authorized Target Scope Drafter",
+            "description": "Drafts a narrow target scope and exclusions; it never asserts authorization, starts a scan, or adds discovered hosts.",
+            "status": "active",
+            "prompt_file": ""
         }
     ]
 

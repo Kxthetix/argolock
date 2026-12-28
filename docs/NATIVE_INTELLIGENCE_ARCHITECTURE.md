@@ -116,3 +116,24 @@ local shadow inference, fail-closed behavior, evidence-backed exploit fallback,
 VAPT/CRQ continuity, and backend-unavailable frontend behavior. No task is
 considered operationally trained until an appropriate, traceable dataset and
 verifiable evaluation evidence exist.
+
+## Native tool-set planning agents
+
+`backend/agents/toolset_agents.py` defines separate deterministic planners for
+passive discovery, network mapping, web mapping, curated vulnerability scanning,
+and controlled exploitation. Each plan contains its tool set and its own
+bounded rules. Plans are recorded in the scan document as `agent_plan` for
+review. They do not launch tools, change findings, or replace the existing
+scope, authorization, rate, and approval checks used by workers.
+
+The controlled exploitation planner stays disabled unless the scan explicitly
+opts in, and still marks every stage as requiring the existing approval gate.
+Passive discovery outputs remain candidates and do not automatically extend
+scope. The plan is rule-based because the packaged model only classifies CVE
+descriptions; it is not a generative agent model and does not decide tool
+actions.
+
+`POST /api/scans/scope-draft` returns a narrow scope draft with safe defaults.
+It leaves `authorized` false, preserves only the supplied host, and asks the
+operator to confirm ownership and exclusions. Drafting a scope never creates
+or starts a scan.

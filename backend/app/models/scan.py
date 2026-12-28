@@ -161,6 +161,11 @@ class ScanConfig(BaseModel):
     timeout_minutes: int = Field(60, ge=5, le=480)
 
 
+class ScopeDraftRequest(BaseModel):
+    target: str = Field(..., min_length=1, max_length=2048)
+    excluded_paths: List[str] = Field(default_factory=list, max_length=100)
+
+
 class CreateScanRequest(BaseModel):
     scope: ScanScope
     config: ScanConfig = Field(default_factory=ScanConfig)
@@ -196,6 +201,7 @@ class ScanDocument(BaseModel):
     coverage: Optional[str] = None
     coverage_summary: Optional[str] = None
     target_reachable: Optional[bool] = None
+    agent_plan: Optional[Dict[str, Any]] = None
 
     model_config = ConfigDict(use_enum_values=True)
     
