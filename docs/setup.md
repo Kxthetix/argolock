@@ -60,11 +60,14 @@ Navigate to **http://localhost:3000**
 
 ### Native Intelligence
 
-The runtime has no hosted or external model dependency. To enable finding
-classification shadow inference, set `NATIVE_CLASSIFIER_ARTIFACT_PATH`,
-`NATIVE_CLASSIFIER_ARTIFACT_SHA256`, and `NATIVE_CLASSIFIER_MODEL_VERSION` to a
-locally trained and evaluated artifact. With those unset, deterministic
-fallbacks run and native classification is reported as unavailable.
+The runtime has no hosted or external model dependency. The packaged CWE
+classifier runs against scanner observations in shadow mode by default. Its
+predictions are available from `GET /api/scans/{scan_id}/native-intelligence`;
+they are not findings and do not change deterministic validation, severity,
+remediation, or risk calculations. Set `NATIVE_CLASSIFIER_SHADOW_ENABLED=false`
+to disable shadow inference. A custom artifact can override the packaged path,
+SHA-256 digest, and model version with the corresponding `NATIVE_CLASSIFIER_*`
+settings.
 
 ### Tool Execution Mode
 

@@ -86,12 +86,21 @@ into existing deterministic fallback paths. This keeps scanner parsing,
 rule-based risk scoring, report generation, Shannon analysis, and evidence-gated
 safe probes available without network model inference.
 
-When a verified classifier artifact is explicitly configured, the AI worker
-stores native outputs in `native_intelligence_shadow`. Each record includes its
-source finding ID, prediction, confidence status, baseline comparison, runtime
-and model versions, and artifact digest. Shadow outputs do not change findings,
-severity, remediation, validation, or CRQ results. Missing or invalid artifacts
-skip shadow inference and leave the existing fallback path in place.
+The packaged CVE.org classifier is configured by default using its recorded
+artifact digest and version. During AI analysis, the worker passes raw scanner
+observations to it in shadow mode and stores idempotent predictions in
+`native_intelligence_shadow`, linked to the Mongo source record and scanner
+tool. Existing tool-provided CWE labels are compared only when the tool supplied
+one of the model's classes; the former OWASP heuristic is not treated as a CWE
+baseline. `GET /api/scans/{scan_id}/native-intelligence` returns those records
+with tenant checks and bounded pagination.
+
+The classifier was trained on CVE descriptions, not Argolock scanner output.
+Its scanner-facing output is therefore diagnostic shadow data and is not
+operationally validated. Predictions do not change findings, severity,
+remediation, validation, or CRQ results, and are explicitly returned with
+`predictions_are_findings: false`. Missing or invalid artifacts skip shadow
+inference and leave the existing deterministic and fail-closed paths in place.
 
 The exploit-agent fallback now confirms only a candidate whose category matches
 specific live safe-probe evidence. Reflection by itself does not confirm XSS.

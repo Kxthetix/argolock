@@ -1,11 +1,21 @@
 from __future__ import annotations
 
+from pathlib import Path
 from typing import List, Optional
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
+_BACKEND_DIR = Path(__file__).resolve().parent.parent
+_NATIVE_CLASSIFIER_ARTIFACT = (
+    _BACKEND_DIR
+    / "native_intelligence"
+    / "artifacts"
+    / "argolock-cwe-classifier-cveorg-20261228.json"
+)
+
+
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", env_ignore_empty=True)
 
     # ── Application ───────────────────────────────────────────────────────────
     app_name: str = "ArgoLock"
@@ -23,9 +33,11 @@ class Settings(BaseSettings):
     celery_result_backend: str = "redis://redis:6379/1"
 
     # ── Native Intelligence ───────────────────────────────────────────────────
-    native_classifier_artifact_path: Optional[str] = None
-    native_classifier_artifact_sha256: Optional[str] = None
-    native_classifier_model_version: Optional[str] = None
+    native_classifier_artifact_path: Optional[str] = str(_NATIVE_CLASSIFIER_ARTIFACT)
+    native_classifier_artifact_sha256: Optional[str] = (
+        "8041cfa15fcc7e13568e039ff1752a408ecd2f19bd208d6240eed703948ae3e8"
+    )
+    native_classifier_model_version: Optional[str] = "cveorg-cwe-20261228T082241Z"
     native_classifier_shadow_enabled: bool = True
 
     # ── Tool Execution ────────────────────────────────────────────────────────

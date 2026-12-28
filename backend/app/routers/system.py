@@ -41,7 +41,7 @@ async def get_agents_status():
             "id": "vulnerability_agent",
             "name": "Vulnerability Agent",
             "role": "Parser & Classifier",
-            "description": "Normalizes scanner observations deterministically; an available native classifier runs in shadow mode and does not change findings.",
+            "description": "Normalizes scanner observations deterministically; the packaged native CWE classifier adds shadow predictions linked to tool output without changing findings.",
             "status": "active",
             "prompt_file": "vulnerability_analysis.txt"
         },

@@ -35,10 +35,12 @@ REDIS_URL=redis://redis:6379/0
 CELERY_BROKER_URL=redis://redis:6379/0
 CELERY_RESULT_BACKEND=redis://redis:6379/1
 
-# Native classifier shadow configuration (all three values required)
-NATIVE_CLASSIFIER_ARTIFACT_PATH=/local/models/finding-classifier.json
-NATIVE_CLASSIFIER_ARTIFACT_SHA256=<sha256-digest>
-NATIVE_CLASSIFIER_MODEL_VERSION=<trained-model-version>
+# Native classifier uses the packaged, digest-verified artifact in shadow mode.
+NATIVE_CLASSIFIER_SHADOW_ENABLED=true
+# To use a custom artifact, override all three values:
+# NATIVE_CLASSIFIER_ARTIFACT_PATH=/local/models/finding-classifier.json
+# NATIVE_CLASSIFIER_ARTIFACT_SHA256=<sha256-digest>
+# NATIVE_CLASSIFIER_MODEL_VERSION=<trained-model-version>
 
 # Tool Execution & Safety
 TOOL_EXECUTION_MODE=subprocess

@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, HTTPException, BackgroundTasks, Depends
+from fastapi import APIRouter, HTTPException, BackgroundTasks, Depends, Query
 from loguru import logger
 
 from app.database import get_db
@@ -250,6 +250,47 @@ async def get_scan_findings(
     total = await db["findings"].count_documents(query)
     findings = [_serialize(f) for f in findings]
     return {"findings": findings, "total": total, "skip": skip, "limit": limit}
+
+
+@router.get("/{scan_id}/native-intelligence")
+async def get_scan_native_intelligence(
+    scan_id: str,
+    skip: int = Query(default=0, ge=0),
+    limit: int = Query(default=100, ge=1, le=500),
+    current_user: Dict[str, Any] = Depends(get_current_user),
+):
+    """Return shadow predictions linked to scanner observations for this tenant's scan."""
+    db = get_db()
+    scan = await db["scans"].find_one({"id": scan_id})
+    if not scan:
+        raise HTTPException(status_code=404, detail="Scan not found")
+
+    user_tenant = current_user.get("tenant_id", "tenant_default")
+    doc_tenant = scan.get("tenant_id")
+    if doc_tenant and doc_tenant != user_tenant:
+        raise HTTPException(
+            status_code=403,
+            detail=f"Tenant access denied: scan belongs to another organization (user tenant: '{user_tenant}')",
+        )
+
+    query = {"scan_id": scan_id}
+    cursor = (
+        db["native_intelligence_shadow"]
+        .find(query, {"_id": 0})
+        .sort("source_record_id", 1)
+        .skip(skip)
+        .limit(limit)
+    )
+    predictions = await cursor.to_list(length=limit)
+    total = await db["native_intelligence_shadow"].count_documents(query)
+    return {
+        "mode": "shadow",
+        "predictions_are_findings": False,
+        "predictions": predictions,
+        "total": total,
+        "skip": skip,
+        "limit": limit,
+    }
 
 
 @router.delete("/{scan_id}")

@@ -2,13 +2,11 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any, Dict, List
 
 from native_intelligence.contracts import EvidenceReference, InferenceRequest, TaskKind
 from native_intelligence.ports import InferencePort
-
-from agents.vulnerability_agent import VulnerabilityAgent
-
 
 class NativeIntelligenceAgent:
     """Run local finding classification without mutating findings or scan state."""
@@ -43,26 +41,33 @@ class NativeIntelligenceAgent:
                 evidence=evidence,
             )
             prediction = await self.runtime.infer(request)
-            baseline = VulnerabilityAgent.infer_owasp_category(
-                title,
-                description,
-                str(raw.get("tool_source") or ""),
+            classification = raw.get("classification")
+            if not isinstance(classification, dict):
+                classification = {}
+            raw_cwe = raw.get("cwe_id") or raw.get("cwe") or classification.get("cwe-id")
+            if isinstance(raw_cwe, list):
+                raw_cwe = raw_cwe[0] if len(raw_cwe) == 1 else None
+            tool_cwe = (
+                raw_cwe.strip().upper()
+                if isinstance(raw_cwe, str) and re.fullmatch(r"CWE-\d+", raw_cwe.strip(), re.IGNORECASE)
+                else None
             )
             class_probabilities = prediction.output.get("class_probabilities", {})
-            comparable = isinstance(class_probabilities, dict) and baseline in class_probabilities
+            comparable = isinstance(class_probabilities, dict) and tool_cwe in class_probabilities
             predictions.append({
                 "scan_id": scan_id,
                 "source_record_id": str(source_id) if source_id is not None else None,
+                "source_tool": str(raw.get("tool_source") or "unknown"),
                 "task": prediction.task.value,
                 "status": prediction.status.value,
                 "predicted_label": prediction.output.get("label"),
                 "confidence": prediction.confidence.score if prediction.confidence else None,
                 "confidence_method": prediction.confidence.method if prediction.confidence else None,
                 "confidence_calibrated": prediction.confidence.calibrated if prediction.confidence else False,
-                "baseline_label": baseline,
-                "baseline_comparable": comparable,
-                "agrees_with_baseline": (
-                    prediction.output.get("label") == baseline if comparable else None
+                "tool_cwe_label": tool_cwe,
+                "tool_cwe_comparable": comparable,
+                "agrees_with_tool_cwe": (
+                    prediction.output.get("label") == tool_cwe if comparable else None
                 ),
                 "runtime_id": prediction.runtime_id,
                 "runtime_version": prediction.runtime_version,

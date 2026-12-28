@@ -161,10 +161,8 @@ VITE_API_URL=https://your-backend.railway.app/api
 
 ### Backend (`.env`)
 ```env
-# Optional native classifier shadow configuration. No provider keys are used.
-NATIVE_CLASSIFIER_ARTIFACT_PATH=
-NATIVE_CLASSIFIER_ARTIFACT_SHA256=
-NATIVE_CLASSIFIER_MODEL_VERSION=
+# Packaged native classifier runs in shadow mode by default; no provider key is used.
+NATIVE_CLASSIFIER_SHADOW_ENABLED=true
 
 # Database
 MONGODB_URL=mongodb://localhost:27017

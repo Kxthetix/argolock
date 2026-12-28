@@ -202,7 +202,7 @@ To minimize deployment friction, ArgoLock implements a dual-mode execution strat
 
 ## 🤖 5. Local Analysis and Native Intelligence
 
-Once tools finish, scanner output passes through deterministic normalization, risk fallback, evidence validation, and report generation. If a locally trained classifier artifact is explicitly configured, finding-text predictions are recorded separately in shadow mode. The prediction does not change findings or validation decisions.
+Once tools finish, scanner output passes through deterministic normalization, risk fallback, evidence validation, and report generation. The packaged native classifier records finding-text predictions separately in shadow mode and links each prediction to its source scanner record. Predictions are available through the tenant-checked scan API and do not change findings or validation decisions.
 
 ```
 [Raw Tool Output / Scans JSON]
@@ -269,9 +269,6 @@ MONGODB_URL=mongodb://localhost:27017
 MONGODB_DB=vaultx
 REDIS_URL=redis://localhost:6379/0
 NATIVE_CLASSIFIER_SHADOW_ENABLED=true
-NATIVE_CLASSIFIER_ARTIFACT_PATH=
-NATIVE_CLASSIFIER_ARTIFACT_SHA256=
-NATIVE_CLASSIFIER_MODEL_VERSION=
 ```
 
 ### 7.2 Multi-Port Conflict Configuration

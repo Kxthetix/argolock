@@ -75,9 +75,27 @@ def run_ai_analysis(self, scan_results_or_scan_id: Any, scan_id: str | None = No
                         model_version=settings.native_classifier_model_version,
                     )
                     native_agent = NativeIntelligenceAgent(native_runtime)
-                    shadow_predictions = run_async(native_agent.classify_in_shadow(raw_findings, scan_id=scan_id))
+                    # Retain Mongo source IDs so each model output references the
+                    # exact scanner observation that supplied its text.
+                    native_raw_findings = list(db["raw_findings"].find({"scan_id": scan_id}))
+                    shadow_predictions = run_async(
+                        native_agent.classify_in_shadow(native_raw_findings, scan_id=scan_id)
+                    )
                     if shadow_predictions:
-                        db["native_intelligence_shadow"].insert_many(shadow_predictions)
+                        import hashlib
+
+                        for prediction in shadow_predictions:
+                            identity = "|".join((
+                                scan_id,
+                                prediction.get("source_record_id") or "",
+                                prediction.get("artifact_sha256") or "",
+                            ))
+                            prediction_key = hashlib.sha256(identity.encode("utf-8")).hexdigest()
+                            db["native_intelligence_shadow"].update_one(
+                                {"prediction_key": prediction_key},
+                                {"$setOnInsert": {**prediction, "prediction_key": prediction_key}},
+                                upsert=True,
+                            )
                     _log(
                         scan_id,
                         "info",
