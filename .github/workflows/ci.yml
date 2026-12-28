@@ -83,7 +83,5 @@ jobs:
           CELERY_BROKER_URL: redis://localhost:6379/0
           CELERY_RESULT_BACKEND: redis://localhost:6379/1
           SECRET_KEY: test-secret-key-at-least-32-chars-long!
-          AI_PROVIDER: openai
-          OPENAI_API_KEY: sk-test-dummy-key-for-unit-tests
           PYTHONPATH: .
         run: pytest -v
