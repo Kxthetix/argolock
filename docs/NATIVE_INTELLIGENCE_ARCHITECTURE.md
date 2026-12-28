@@ -65,11 +65,17 @@ a caller requests a hard per-request memory ceiling because this in-process
 implementation cannot guarantee one; deployment isolation is still needed for
 hard memory limits.
 
-There is no production dataset or trained artifact in this phase. Small class
-counts can leave labels out of the test split, in which case training fails
-instead of reporting incomplete evaluation as success. Later data work should
-also assess duplicate and related-record leakage before using operational
-records for training.
+There is no production dataset or trained artifact in this phase. An
+experimental CVE.org CWE-classification run is included under
+`backend/native_intelligence/`. It contains 2,225 curated CVE descriptions,
+the trained local artifact, source attribution, and a training report. The
+model reached 82.3% accuracy and 82.3% macro F1 on its 334-record random test
+split. Excluding 27 test rows with exact normalized text shared across splits,
+accuracy was 80.8% on 307 records. Near-duplicate and temporal leakage remain
+unassessed. These CVE descriptions do not represent Argolock scanner findings,
+so this model is not configured for application inference or treated as
+operationally validated. See `backend/native_intelligence/CVE_DATA_PROVENANCE.md`
+for source and reuse terms.
 
 ## Phase 4 integration boundary
 

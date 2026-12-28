@@ -1,0 +1,166 @@
+{
+  "accepted_label_counts": {
+    "CWE-434": 477,
+    "CWE-77": 471,
+    "CWE-79": 476,
+    "CWE-89": 470,
+    "CWE-94": 331
+  },
+  "api_scope": "CNA_ONLY",
+  "collected_at_utc": "2026-12-28T08:23:41.959204+00:00",
+  "data_rights_notice": {
+    "copyright": "CVE\u00ae List copyright \u00a9 The MITRE Corporation; CVE is a trademark of The MITRE Corporation.",
+    "program_notice": "This artifact is derived from CVE Program data and is not endorsed or certified by the CVE Program or MITRE.",
+    "source": "https://www.cve.org/Downloads",
+    "terms": "https://www.cve.org/Legal/TermsOfUse"
+  },
+  "dataset": {
+    "accepted_record_count": 2225,
+    "content_sha256": "3b117057ffabbbadf5afbf2294aa1fb8bfdd666ec687414d9000c0e580d1c952",
+    "dataset_id": "cveorg-cwe",
+    "dataset_path": "backend/native_intelligence/datasets/cveorg-cwe-20261228.jsonl",
+    "split_record_counts": {
+      "test": 334,
+      "train": 1557,
+      "validation": 334
+    },
+    "split_seed": 20261228,
+    "split_strategy": "stratified-record-v1",
+    "task": "finding_classification",
+    "version": "cveorg-cwe-20261228T082241Z"
+  },
+  "exact_text_leakage": {
+    "normalized_texts_in_multiple_splits": 23,
+    "test_rows_affected": 27
+  },
+  "per_class_api": {
+    "CWE-434": {
+      "pagination": {
+        "page": 1,
+        "pageSize": 500,
+        "resultsReturned": 500,
+        "totalIsExact": true,
+        "totalPages": 6,
+        "totalResults": 2786
+      },
+      "response_sha256": "29a8862ee5a31269d57736afd31df146469aaa800c15caaf231fe7b581e9da9d",
+      "warnings": []
+    },
+    "CWE-77": {
+      "pagination": {
+        "page": 1,
+        "pageSize": 500,
+        "resultsReturned": 500,
+        "totalIsExact": true,
+        "totalPages": 5,
+        "totalResults": 2269
+      },
+      "response_sha256": "045b17f37edc777489c2a386ddea942d40ba70230ea8a66fea23d72fbffe3653",
+      "warnings": []
+    },
+    "CWE-79": {
+      "pagination": {
+        "page": 1,
+        "pageSize": 500,
+        "resultsReturned": 500,
+        "totalIsExact": true,
+        "totalPages": 60,
+        "totalResults": 29622
+      },
+      "response_sha256": "bcb40035a78bec1ca980707a3f4ad039bc1546390caaf8d1f21040087d79e5cc",
+      "warnings": []
+    },
+    "CWE-89": {
+      "pagination": {
+        "page": 1,
+        "pageSize": 500,
+        "resultsReturned": 500,
+        "totalIsExact": true,
+        "totalPages": 25,
+        "totalResults": 12099
+      },
+      "response_sha256": "3e1291a6b6b2d0ccae9e994b86b224c0eba27915c5cacdd71b4d09eea1359329",
+      "warnings": []
+    },
+    "CWE-94": {
+      "pagination": {
+        "page": 1,
+        "pageSize": 500,
+        "resultsReturned": 500,
+        "totalIsExact": true,
+        "totalPages": 9,
+        "totalResults": 4188
+      },
+      "response_sha256": "4a81915086c70f980ef92d7a7d270cae93ce598d02f809ce709343cbbadecff2",
+      "warnings": []
+    }
+  },
+  "post_training_review": {
+    "exact_normalized_texts_in_multiple_splits": 23,
+    "held_out_runtime_check": {
+      "confidence": 0.9999999999971836,
+      "confidence_calibrated": false,
+      "label": "CWE-434",
+      "predicted_label": "CWE-434",
+      "record_id": "CVE-2014-125138",
+      "status": "predicted"
+    },
+    "independent_test_accuracy": 0.8078175895765473,
+    "independent_test_records": 307,
+    "limitations": "Near-duplicate and temporal/source-project leakage not assessed. CVE descriptions are not Argolock scanner findings; no production promotion is implied.",
+    "per_class": {
+      "CWE-434": {
+        "f1": 0.7812499999999999,
+        "precision": 0.8771929824561403,
+        "recall": 0.704225352112676,
+        "support": 71
+      },
+      "CWE-77": {
+        "f1": 0.7044025157232704,
+        "precision": 0.6222222222222222,
+        "recall": 0.8115942028985508,
+        "support": 69
+      },
+      "CWE-79": {
+        "f1": 0.9734513274336283,
+        "precision": 0.9649122807017544,
+        "recall": 0.9821428571428571,
+        "support": 56
+      },
+      "CWE-89": {
+        "f1": 0.8717948717948717,
+        "precision": 0.9622641509433962,
+        "recall": 0.796875,
+        "support": 64
+      },
+      "CWE-94": {
+        "f1": 0.7422680412371133,
+        "precision": 0.72,
+        "recall": 0.7659574468085106,
+        "support": 47
+      }
+    },
+    "test_rows_excluded_for_exact_cross_split_text": 27
+  },
+  "retrieval_filter": "CWE-79,CWE-89,CWE-434,CWE-94,CWE-77; noRejected=true; latest 500 per class by publication date",
+  "source": "Official CVE List via CVE Search API",
+  "source_url": "https://search.cve.org/search",
+  "training": {
+    "algorithm": "argolock-multinomial-naive-bayes-v1",
+    "artifact_path": "backend/native_intelligence/artifacts/argolock-cwe-classifier-cveorg-20261228.json",
+    "artifact_sha256": "8041cfa15fcc7e13568e039ff1752a408ecd2f19bd208d6240eed703948ae3e8",
+    "completed_at": "2026-12-28T08:23:41.775817Z",
+    "evaluation_split": "test",
+    "metrics": {
+      "accuracy": 0.8233532934131736,
+      "class_count": 5.0,
+      "expected_calibration_error_10_bins": 0.15967767619547196,
+      "macro_f1": 0.8232590577969544,
+      "macro_precision": 0.8367836202355063,
+      "macro_recall": 0.8210871898054997,
+      "multiclass_brier_score": 0.3338763159701089,
+      "test_record_count": 334.0
+    },
+    "run_id": "53b45eb8-29b1-43f5-b334-dd76513994df"
+  }
+}
