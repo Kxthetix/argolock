@@ -134,6 +134,7 @@ def test_e2e_pipeline_reaches_reporting_on_vulnerable_app(vulnerable_server):
     persisted_raw_findings = []
     persisted_findings = []
     persisted_reports = []
+    persisted_native_predictions = []
 
     def mock_update_one(filter_dict, update_dict):
         if "$set" in update_dict:
@@ -152,6 +153,10 @@ def test_e2e_pipeline_reaches_reporting_on_vulnerable_app(vulnerable_server):
     def mock_insert_raw(items):
         persisted_raw_findings.extend(items)
 
+    def mock_upsert_native(filter_dict, update_dict, upsert=False):
+        if upsert and "$setOnInsert" in update_dict:
+            persisted_native_predictions.append(update_dict["$setOnInsert"])
+
     mock_scans = MagicMock()
     mock_scans.find_one.side_effect = lambda query, *args, **kwargs: scan_doc if query.get("id") == scan_id else None
     mock_scans.update_one.side_effect = mock_update_one
@@ -159,6 +164,9 @@ def test_e2e_pipeline_reaches_reporting_on_vulnerable_app(vulnerable_server):
     mock_raw_findings = MagicMock()
     mock_raw_findings.find.side_effect = lambda query, *args, **kwargs: [f for f in persisted_raw_findings if f.get("scan_id") == scan_id]
     mock_raw_findings.insert_many.side_effect = mock_insert_raw
+
+    mock_native_predictions = MagicMock()
+    mock_native_predictions.update_one.side_effect = mock_upsert_native
 
     mock_findings = MagicMock()
     mock_findings.insert_many.side_effect = lambda items: persisted_findings.extend(items)
@@ -174,6 +182,7 @@ def test_e2e_pipeline_reaches_reporting_on_vulnerable_app(vulnerable_server):
         "scans": mock_scans,
         "raw_findings": mock_raw_findings,
         "findings": mock_findings,
+        "native_intelligence_shadow": mock_native_predictions,
         "reports": mock_reports,
         "approvals": MagicMock(),
         "audit_logs": MagicMock(),
@@ -239,6 +248,12 @@ def test_e2e_pipeline_reaches_reporting_on_vulnerable_app(vulnerable_server):
         assert scan_doc["progress_percent"] == 100
         assert len(persisted_reports) >= 1
         assert persisted_reports[0]["scan_id"] == scan_id
+        assert persisted_native_predictions
+        assert all(prediction["mode"] == "shadow" for prediction in persisted_native_predictions)
+        assert all(prediction["status"] == "predicted" for prediction in persisted_native_predictions)
+        assert all(prediction["source_tool"] for prediction in persisted_native_predictions)
+        assert all(prediction["confidence_calibrated"] is False for prediction in persisted_native_predictions)
+        assert all("predicted_label" not in finding for finding in persisted_findings)
 
 
 def test_e2e_gate_exploit_worker_killed_results_in_failed_stalled():
